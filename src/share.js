@@ -7,11 +7,11 @@ export const fmt = (n) => n.toLocaleString('en-US');
 
 export function summary(w) {
   const right = w.sideQuests?.length ? { label: 'Side quests', rows: w.sideQuests.map((q) => q.title) }
-    : { label: 'Top genres', rows: w.genres.slice(0, 5).map((g) => g.name) };
+    : { label: w.byTopic ? 'Top topics' : 'Top languages', rows: w.languages.slice(0, 5).map((g) => g.name) };
   return {
     projects: w.projects.slice(0, 5).map((p, i) => `${i + 1} ${p.name}`), right,
-    facts: [['Commits', fmt(w.total)], ['Loudest hour', hourLabel(w.peakHour)], ['Builder type', w.type.name],
-      w.genres.length && w.sideQuests?.length ? ['Top genre', w.genres[0].name] : ['Active days', fmt(w.activeDays)]],
+    facts: [['Commits', fmt(w.total)], ['Busiest hour', hourLabel(w.peakHour)], ['Builder type', w.type.name],
+      w.languages.length && w.sideQuests?.length ? [w.byTopic ? 'Top topic' : 'Top language', w.languages[0].name] : ['Active days', fmt(w.activeDays)]],
   };
 }
 
@@ -47,7 +47,7 @@ export async function drawCard(w, footer = SITE.replace(/^https:\/\/|\/$/g, ''))
 }
 
 export function shareText(w) {
-  return `My ${w.year} in code: ${fmt(w.total)} commits, mostly on ${w.projects[0].name}.${w.genres[0] ? ` Top genre: ${w.genres[0].name}.` : ''} Loudest hour: ${hourLabel(w.peakHour)}.`;
+  return `My ${w.year} in code: ${fmt(w.total)} commits, mostly on ${w.projects[0].name}.${w.languages[0] ? ` Top ${w.byTopic ? 'topic' : 'language'}: ${w.languages[0].name}.` : ''} Busiest hour: ${hourLabel(w.peakHour)}.`;
 }
 
 const ICON = {

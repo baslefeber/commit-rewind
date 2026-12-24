@@ -23,17 +23,17 @@ test('the quiet spell sits between two commits', () => {
   assert.deepEqual(w.quiet, { from: '2026-06-02', to: '2026-06-11', days: 10 });
 });
 
-test('projects, genres and monthly totals add up', () => {
-  const info = { 'me/a': { genre: 'Go', created: '2026-02-01' }, 'me/b': { genre: 'Rust', created: '2020-01-01' } };
+test('projects, languages and monthly totals add up', () => {
+  const info = { 'me/a': { language: 'Go', created: '2026-02-01' }, 'me/b': { language: 'Rust', created: '2020-01-01' } };
   const w = buildStats([c('2026-02-01T10:00:00Z'), c('2026-05-01T10:00:00Z'), c('2026-05-01T11:00:00Z', 'me/b')], { year: 2026, name: 'x', repoInfo: info, today: '2026-12-31' });
   assert.deepEqual(w.projects[0].cumulative, [0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2]);
-  assert.deepEqual(w.genres, [{ name: 'Go', commits: 2 }, { name: 'Rust', commits: 1 }]);
+  assert.deepEqual(w.languages, [{ name: 'Go', commits: 2 }, { name: 'Rust', commits: 1 }]);
   assert.deepEqual(w.firsts, ['a']); assert.equal(w.word.word, 'fix'); assert.equal(w.days.length, 365);
 });
 
 test('the demo covers every kind of slide', () => {
   const w = demo(2026);
-  assert.ok(w.projects.length >= 5 && w.firsts.length && w.quiet.days >= 5 && w.word.count > 2 && w.genres.length > 2);
+  assert.ok(w.projects.length >= 5 && w.firsts.length && w.quiet.days >= 5 && w.word.count > 2 && w.languages.length > 2);
 });
 
 test('names cannot inject markup, covers are stable', () => {
@@ -63,4 +63,11 @@ test('the modules can be joined into one script without name clashes', () => {
   const code = ['art.js', 'music.js', 'share.js', 'player.js'].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
   const names = [...code.matchAll(/^(?:export )?(?:async )?(?:const|let|function) (\w+)/gm)].map((m) => m[1]);
   assert.equal(new Set(names).size, names.length);
+});
+
+test('a topic from the config replaces the language', () => {
+  const commits = [{ repo: 'me/a', date: '2026-03-01T10:00:00', subject: 'x' }];
+  const plain = buildStats(commits, { year: 2026, name: 'R', repoInfo: { 'me/a': { language: 'Go' } } });
+  const topic = buildStats(commits, { year: 2026, name: 'R', repoInfo: { 'me/a': { language: 'Go', topic: 'Weather' } } });
+  assert.deepEqual([plain.languages[0].name, plain.byTopic, topic.languages[0].name, topic.byTopic], ['Go', false, 'Weather', true]);
 });

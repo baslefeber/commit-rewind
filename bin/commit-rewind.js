@@ -18,7 +18,7 @@ writes your year to rewind-<year>.html.
   --year <year>     which year (default: this year, or last year in January)
   --author <email>  count this email too, repeat for more (default: your git user.email)
   --name <name>     the name on the cover (default: your git user.name)
-  --config <file>   rename projects, set genres, add side quests, see the readme
+  --config <file>   rename projects, sort them by topic, add side quests, see the readme
   --chats <file>    a ChatGPT or Claude data export, .zip or .json
   --out <file>      where to write the page`;
 
@@ -48,9 +48,9 @@ async function readRepo(dir, year, emails) {
   const log = await git(dir, 'log', '--all', '--no-merges', `--since=${year - 1}-12-30`, '--format=%H%x1f%aI%x1f%aE%x1f%s');
   const commits = log.split('\n').filter(Boolean).map((l) => l.split('\x1f')).filter(([, date, mail]) => date.startsWith(`${year}-`) && emails.has(mail.toLowerCase())).map(([, date, , subject]) => ({ repo: id, date, subject }));
   if (!commits.length) return null;
-  const [genre, roots] = await Promise.all([mainLanguage(dir).catch(() => null), git(dir, 'log', '--all', '--max-parents=0', '--format=%aI%x1f%aE')]);
+  const [language, roots] = await Promise.all([mainLanguage(dir).catch(() => null), git(dir, 'log', '--all', '--max-parents=0', '--format=%aI%x1f%aE')]);
   const first = roots.split('\n').filter(Boolean).map((l) => l.split('\x1f')).sort((a, b) => Date.parse(a[0]) - Date.parse(b[0]))[0];
-  return { id, commits, info: { name: basename(id).replace(/\.git$/, ''), genre, created: first && emails.has(first[1].toLowerCase()) ? first[0] : null } };
+  return { id, commits, info: { name: basename(id).replace(/\.git$/, ''), language, created: first && emails.has(first[1].toLowerCase()) ? first[0] : null } };
 }
 
 /** Folds the ES modules into one inline script, since a page opened from disk may not import files. */
@@ -84,7 +84,7 @@ async function main() {
   for (const r of repos) {
     const own = config.projects?.[r.info.name];
     if (own?.hide) continue;
-    repoInfo[r.id] = { ...r.info, ...(own?.name && { name: own.name }), ...(own?.genre && { genre: own.genre }) };
+    repoInfo[r.id] = { ...r.info, ...(own?.name && { name: own.name }), ...(own?.topic && { topic: own.topic }) };
     for (const c of r.commits) { const key = `${c.date}\x1f${c.subject}`; if (!seen.has(key)) { seen.add(key); commits.push(c); } }
   }
   const w = buildStats(commits, { year, name: o.name || config.name || await fromGit('user.name') || 'You', repoInfo, sideQuests: config.sideQuests || [] });

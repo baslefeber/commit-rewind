@@ -6,7 +6,7 @@ export function demo(year) {
   const subjects = ['Fix the layout on small screens', 'Add a settings page', 'Fix rounding', 'Cache the forecast', 'Fix a crash on start', 'Tidy up the readme', 'Write the first screen', 'Fix the tests'];
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, commits = [], repoInfo = {}, pad = (n) => String(n).padStart(2, '0');
-  for (const [name, genre, from] of repos) repoInfo[name] = { genre, created: from > 1 ? `${year}-${pad(from)}-01` : '2020-01-01' };
+  for (const [name, language, from] of repos) repoInfo[name] = { language, created: from > 1 ? `${year}-${pad(from)}-01` : '2020-01-01' };
   for (let m = 1; m <= 12; m++) for (let d = 1; d <= 28; d++) {
     if ((m === 7 && d > 8 && d < 25) || rnd() < 0.4) continue;
     for (const [repo, , from, to, weight] of repos) if (m >= from && m <= to) for (let k = Math.floor(rnd() * weight * (d === 14 && m === 9 ? 6 : 1)); k > 0; k--) {

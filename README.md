@@ -8,7 +8,7 @@ Your year in commits, as a story you can tap through and share. Made for phones,
 
 [![Four slides from the demo](screenshot.png)](https://baslefeber.github.io/commit-rewind/)
 
-You get your commit count, top projects, top genres, a month by month race between your projects, your loudest hour, your biggest days, the word you repeat most, your longest break and a builder type. The last slide has a 1080 x 1920 image for Instagram, X and LinkedIn.
+You get your commit count, top projects, top languages, a month by month race between your projects, your busiest hour, your biggest days, the word you repeat most, your longest break and a builder type. The last slide has a 1080 x 1920 image for Instagram, X and LinkedIn.
 
 ## What it can read
 
@@ -38,14 +38,14 @@ It looks for git repos in that folder and writes `rewind-2026.html`. Open it in 
 | `--chats export.zip` | Add a ChatGPT or Claude export |
 | `--config rewind.json` | Rename things, see below |
 
-## Your own genres
+## Topics instead of languages
 
-A genre is the main language of a repo. If all your work is TypeScript that gets boring, so you can set your own by what a project is about:
+Your top languages come from the main language of each repo. If all your work is TypeScript that gets boring, so you can also give projects a topic, and the slide shows your top topics:
 
 ```json
 {
   "projects": {
-    "tiny-weather-v2": { "name": "Tiny Weather", "genre": "Weather" },
+    "tiny-weather-v2": { "name": "Tiny Weather", "topic": "Weather" },
     "client-site": { "hide": true }
   },
   "sideQuests": [

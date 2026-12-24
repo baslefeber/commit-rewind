@@ -34,12 +34,12 @@ export async function fetchCommits(user, year, onProgress = () => {}) {
 
   const count = {}, repoInfo = {};
   commits.forEach((c) => (count[c.repo] = (count[c.repo] || 0) + 1));
-  const remember = (r) => (repoInfo[r.full_name] = { genre: r.language, created: r.fork ? null : r.created_at });
+  const remember = (r) => (repoInfo[r.full_name] = { language: r.language, created: r.fork ? null : r.created_at });
   // Languages and start dates are extras. The year still works without them.
   try { (await get(`/users/${user}/repos?per_page=100&sort=pushed`)).forEach(remember); } catch {}
   const missing = Object.keys(count).filter((r) => !repoInfo[r]).sort((a, b) => count[b] - count[a]).slice(0, 8);
   await Promise.all(missing.map((r) => get(`/repos/${r}`).then(remember).catch(() => {})));
-  // A repo someone else started is not this person's new release.
+  // A repo someone else started is not this person's new repo.
   for (const [r, info] of Object.entries(repoInfo)) if (r.split('/')[0].toLowerCase() !== user.toLowerCase()) info.created = null;
   return { commits, repoInfo, total: first.total_count > 1000 ? first.total_count : undefined };
 }

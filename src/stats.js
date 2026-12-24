@@ -47,7 +47,7 @@ export function builderType(s) {
  * @param commits  [{ repo, date, subject }]
  * @param options  year, name,
  *                 total: the real total, when commits is only part of it,
- *                 repoInfo: { [repo]: { name, genre, created } }, created being an ISO date
+ *                 repoInfo: { [repo]: { name, language, topic, created } }, created being an ISO date
  */
 export function buildStats(commits, { year, name, total, repoInfo = {}, today = new Date().toISOString().slice(0, 10), sideQuests = [] }) {
   const inYear = commits.filter((c) => c.date.startsWith(`${year}-`));
@@ -64,23 +64,23 @@ export function buildStats(commits, { year, name, total, repoInfo = {}, today = 
     hours[Number(c.date.slice(11, 13))]++;
     if ([0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())) weekend++;
     const info = repoInfo[c.repo] || {}, label = info.name || c.repo.split('/').pop();
-    if (!byName.has(label)) byName.set(label, { name: label, commits: 0, months: Array(12).fill(0), genre: info.genre || null });
+    if (!byName.has(label)) byName.set(label, { name: label, commits: 0, months: Array(12).fill(0), language: info.topic || info.language || null });
     const p = byName.get(label);
     p.commits++;
     p.months[Number(day.slice(5, 7)) - 1]++;
-    p.genre = p.genre || info.genre || null;
+    p.language = p.language || info.topic || info.language || null;
     for (const w of new Set((c.subject || '').toLowerCase().match(/[a-z]{3,}/g) || [])) if (!STOP.has(w)) words.set(w, (words.get(w) || 0) + 1);
   }
 
   const projects = [...byName.values()].sort((a, b) => b.commits - a.commits || a.name.localeCompare(b.name));
   for (const p of projects) { let sum = 0; p.cumulative = p.months.map((n) => (sum += n)); delete p.months; }
 
-  const genreCount = new Map();
+  const languageCount = new Map();
   for (const c of inYear) {
-    const g = repoInfo[c.repo]?.genre;
-    if (g) genreCount.set(g, (genreCount.get(g) || 0) + 1);
+    const g = repoInfo[c.repo]?.topic || repoInfo[c.repo]?.language;
+    if (g) languageCount.set(g, (languageCount.get(g) || 0) + 1);
   }
-  const genres = [...genreCount].map(([n, count]) => ({ name: n, commits: count })).sort((a, b) => b.commits - a.commits);
+  const languages = [...languageCount].map(([n, count]) => ({ name: n, commits: count })).sort((a, b) => b.commits - a.commits);
 
   const top = days.map((n, i) => ({ day: isoDay(year, i), commits: n })).sort((a, b) => b.commits - a.commits || a.day.localeCompare(b.day)).slice(0, 2);
   const topWord = [...words].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
@@ -93,7 +93,7 @@ export function buildStats(commits, { year, name, total, repoInfo = {}, today = 
 
   const used = new Set(inYear.map((c) => c.repo));
   const s = {
-    year, name, end, sideQuests, weekend, days, hours, projects, genres,
+    year, name, end, sideQuests, weekend, days, hours, projects, languages, byTopic: Object.values(repoInfo).some((r) => r.topic),
     total: total || inYear.length,
     counted: inYear.length,
     activeDays: days.filter(Boolean).length,

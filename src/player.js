@@ -27,10 +27,10 @@ function slides(w, opts) {
       <svg id="waves" class="fade" viewBox="0 520 400 340" preserveAspectRatio="none">${range(7).map((i) => { const y = 600 + i * 42; return `<path d="M-20 ${y}Q60 ${y - 80} 140 ${y}T300 ${y}T460 ${y}V900H-20Z" fill="${[C.mag, C.lime, C.blue, C.lime, C.red, C.lime, C.ink][i]}"><animateTransform attributeName="transform" type="translate" values="0 0;${i % 2 ? -60 : 20} ${i * 4};0 0" dur="${5 + i * 0.6}s" repeatCount="indefinite"/></path>`; }).join('')}</svg>`,
     frame: (t, el) => { const k = calm ? 1 : Math.min(1, t / 1.9); $('.num', el).textContent = Math.round(w.total * (1 - (1 - k) ** 4)); } });
 
-  if (w.genres.length) {
-    const g = w.genres.slice(0, 5), looks = [[C.paper, C.ink, 96], [C.yel, C.ink, 100], [C.blue, '#fff', 94], [C.lime, C.ink, 88], [C.ink, '#fff', 98]];
+  if (w.languages.length) {
+    const g = w.languages.slice(0, 5), looks = [[C.paper, C.ink, 96], [C.yel, C.ink, 100], [C.blue, '#fff', 94], [C.lime, C.ink, 88], [C.ink, '#fff', 98]];
     list.push({ bg: C.mag, seconds: 8, mood: 2,
-      html: `${up(0, 'h2', g.length > 1 ? 'Your top genres' : 'You only needed one genre')}<div class="layers">${[...g].reverse().map((x, i) => { const [c, t, width] = looks[(g.length - 1 - i) % 5]; return `<div style="--c:${c};--t:${t};--w:${width}%;--d:${0.5 + i * 0.45}s"><b class="cut">${esc(x.name)}</b><small>${plural(x.commits, 'commit')}</small></div>`; }).join('')}</div>` });
+      html: `${up(0, 'h2', g.length > 1 ? `Your top ${w.byTopic ? 'topics' : 'languages'}` : `You only needed one ${w.byTopic ? 'topic' : 'language'}`)}<div class="layers">${[...g].reverse().map((x, i) => { const [c, t, width] = looks[(g.length - 1 - i) % 5]; return `<div style="--c:${c};--t:${t};--w:${width}%;--d:${0.5 + i * 0.45}s"><b class="cut">${esc(x.name)}</b><small>${plural(x.commits, 'commit')}</small></div>`; }).join('')}</div>` });
   }
 
   if (w.projects.length >= 3) {
@@ -89,12 +89,12 @@ function slides(w, opts) {
     const names = w.firsts, shown = names.slice(0, 3).map(esc), rest = names.length - shown.length;
     list.push({ cls: 'firsts', bg: C.red, seconds: 9, mood: 2,
       html: `<div class="wall">${range(6).map((r) => { const five = range(5).map((i) => names[(r * 4 + i) % names.length]); return `<div style="animation-duration:${20 + r * 3}s">${[...five, ...five].map((n) => `<figure>${art[n]}</figure>`).join('')}</div>`; }).join('')}</div><div class="grow"></div>
-        <div class="tag up" style="--d:.5s"><h1>${plural(names.length, 'new release')}</h1><p style="margin-top:10px;overflow-wrap:anywhere">${names.length === 1 ? 'That repo got its' : 'Those repos got their'} very first commit this year: ${shown.join(', ')}${rest > 0 ? ` and ${rest} more` : ''}.</p></div>` });
+        <div class="tag up" style="--d:.5s"><h1>${plural(names.length, 'new repo')}</h1><p style="margin-top:10px;overflow-wrap:anywhere">${names.length === 1 ? 'That repo got its' : 'Those repos got their'} very first commit this year: ${shown.join(', ')}${rest > 0 ? ` and ${rest} more` : ''}.</p></div>` });
   }
 
   if (w.word && w.word.count > 2) list.push({ cls: 'word', bg: C.ink, seconds: 7, mood: 2,
     html: `<div class="fixes" style="font-size:calc(var(--u)*${Math.min(23, 110 / w.word.word.length)})">${range(Math.min(40, Math.ceil(16 * 23 / Math.min(23, 110 / w.word.word.length)))).map((i) => `<div style="--i:${i};--c:${[C.red, C.pink, C.blue, C.yel, C.mag, C.mint][i % 6]}">${`${esc(w.word.word)} `.repeat(9)}</div>`).join('')}</div><div class="grow"></div>
-      <div class="tag up" style="--d:.7s;background:var(--lime);color:var(--ink)"><h2 style="overflow-wrap:anywhere">Your most repeated lyric was “${esc(w.word.word)}”.</h2><p style="margin-top:10px">It's in ${plural(w.word.count, 'commit message')}. That's ${Math.max(1, Math.round(w.word.count / w.counted * 100))}% of them.</p></div>` });
+      <div class="tag up" style="--d:.7s;background:var(--lime);color:var(--ink)"><h2 style="overflow-wrap:anywhere">Your most used word was “${esc(w.word.word)}”.</h2><p style="margin-top:10px">It's in ${plural(w.word.count, 'commit message')}. That's ${Math.max(1, Math.round(w.word.count / w.counted * 100))}% of them.</p></div>` });
 
   if (w.quiet && w.quiet.days >= 5) list.push({ bg: '#ff6a3d', seconds: 9, mood: 0,
     html: `${sunset()}<h2 class="fade" style="--d:.6s;color:#2a0b2e">Then it went quiet.</h2><div style="height:12px"></div><p class="fade" style="--d:2s;color:#2a0b2e">${dayName(w.quiet.from)} to ${dayName(w.quiet.to)}.<br>${w.quiet.days} days, zero commits.</p><div class="grow"></div><p class="fade" style="--d:4s">Your longest break of the year. Hope it was a good one.</p>` });

@@ -52,7 +52,7 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .total .tall{height:calc(var(--u)*61)}
 .total .tall>div{transform:scaleY(1.5);transform-origin:0 0}
 #waves{flex:1;min-height:0;width:calc(100% + var(--u)*12);margin:18px calc(var(--u)*-6) calc((var(--sb) + 28px)*-1)}
-/* genres */
+/* languages */
 .layers{display:flex;flex-direction:column-reverse;margin:0 calc(var(--u)*-6);flex:1;justify-content:flex-start;padding-top:20px}
 .layers div{height:19%;margin-top:-1.5%;padding:0 calc(var(--u)*7);display:flex;flex-direction:column;justify-content:center;border-radius:50%/26%;background:var(--c);color:var(--t);animation:drop .7s cubic-bezier(.3,1.35,.5,1) both;animation-delay:var(--d);width:var(--w);margin-inline:auto;text-align:center}
 .layers b{font-size:calc(var(--u)*7.4);font-weight:900;letter-spacing:-.03em;line-height:1}
