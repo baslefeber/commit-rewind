@@ -1,0 +1,84 @@
+// The share image (1080 x 1920, the size of an Instagram story) and the share buttons.
+import { C, range } from './art.js';
+
+export const SITE = 'https://baslefeber.github.io/commit-rewind/';
+export const hourLabel = (h) => `${h % 12 || 12}\u00a0${h < 12 ? 'am' : 'pm'}`;
+export const fmt = (n) => n.toLocaleString('en-US');
+
+export function summary(w) {
+  const right = w.sideQuests?.length ? { label: 'Side quests', rows: w.sideQuests.map((q) => q.title) }
+    : { label: 'Top genres', rows: w.genres.slice(0, 5).map((g) => g.name) };
+  return {
+    projects: w.projects.slice(0, 5).map((p, i) => `${i + 1} ${p.name}`), right,
+    facts: [['Commits', fmt(w.total)], ['Loudest hour', hourLabel(w.peakHour)], ['Builder type', w.type.name],
+      w.genres.length && w.sideQuests?.length ? ['Top genre', w.genres[0].name] : ['Active days', fmt(w.activeDays)]],
+  };
+}
+
+export async function drawCard(w, footer = SITE.replace(/^https:\/\/|\/$/g, '')) {
+  await Promise.all(['900 90px Archivo', '700 40px Archivo'].map((f) => document.fonts.load(f).catch(() => {})));
+  const cv = document.createElement('canvas'), x = cv.getContext('2d');
+  cv.width = 1080; cv.height = 1920;
+  const face = 'Archivo, "Helvetica Neue", Arial, sans-serif';
+  const text = (t, px, py, size, weight, color, max, align = 'left') => {
+    x.fillStyle = color; x.textAlign = align; x.letterSpacing = `${-size * (weight > 800 ? 0.03 : 0)}px`;
+    x.font = `${weight} ${size}px ${face}`;
+    let s = String(t);
+    while (s.length > 1 && x.measureText(s === String(t) ? s : `${s}…`).width > max) s = s.slice(0, -1);
+    x.fillText(s === String(t) ? s : `${s.trimEnd()}…`, px, py);
+  };
+  x.fillStyle = C.ink; x.fillRect(0, 0, 1080, 1920);
+  // Instagram covers roughly the top and bottom 250 px of a story with its own buttons, so the card stays clear of them.
+  x.save(); x.beginPath(); x.roundRect(80, 230, 920, 1340, 64); x.clip();
+  x.fillStyle = C.paper; x.fillRect(80, 230, 920, 1340); x.fillStyle = C.mag; x.fillRect(80, 230, 920, 590);
+  x.save(); x.beginPath(); x.rect(80, 230, 920, 590); x.clip();
+  range(9).forEach((i) => { x.fillStyle = [C.mag, C.red, C.yel, C.lime, C.mint, C.blue, C.pink, C.mag, C.ink][i]; x.beginPath(); x.ellipse(540, 820, 850 - i * 84, 650 - i * 68, 0, 0, 7); x.fill(); });
+  x.font = `900 330px ${face}`; x.letterSpacing = '-16px'; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 56; x.strokeStyle = C.ink; x.strokeText(w.year, 532, 776); x.fillStyle = '#fff'; x.fillText(w.year, 532, 776);
+  x.restore();
+  const s = summary(w), L = 136, R = 610;
+  text('Top projects', L, 890, 30, 600, '#5d5850', 430);
+  s.projects.forEach((p, i) => text(p, L, 942 + i * 53, 42, 900, C.ink, 450));
+  if (s.right.rows.length) { text(s.right.label, R, 890, 30, 600, '#5d5850', 340); s.right.rows.slice(0, 5).forEach((p, i) => text(p, R, 942 + i * 53, 42, 900, C.ink, 340)); }
+  s.facts.forEach(([k, v], i) => { const px = i % 2 ? R : L, py = 1240 + (i >> 1) * 160, big = i < 2; text(k, px, py, 30, 600, '#5d5850', 340); text(v, px, py + (big ? 84 : 56), big ? 90 : 44, 900, C.ink, i % 2 ? 340 : 450); });
+  text(`${w.name}, rewind`, L, 1520, 30, 700, '#5d5850', 800);
+  x.restore();
+  text(footer, 540, 1650, 34, 700, '#ffffff', 900, 'center');
+  return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('The image could not be made.'))), 'image/png'));
+}
+
+export function shareText(w) {
+  return `My ${w.year} in code: ${fmt(w.total)} commits, mostly on ${w.projects[0].name}.${w.genres[0] ? ` Top genre: ${w.genres[0].name}.` : ''} Loudest hour: ${hourLabel(w.peakHour)}.`;
+}
+
+const ICON = {
+  instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h4l12 16h-4ZM19.5 4l-6.6 7.4M4.5 20l6.6-7.4"/></svg>',
+  linkedin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 9.5V20M5 4.5v.1M10.5 20V9.5M10.5 14c0-6 8.5-6 8.5 0v6"/></svg>',
+  save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>',
+};
+
+/** Fills row with the four buttons. link is what X and LinkedIn point to. */
+export function shareRow(row, w, link, say) {
+  row.innerHTML = [['instagram', 'Instagram'], ['x', 'X'], ['linkedin', 'LinkedIn'], ['save', 'Save']].map(([k, n]) => `<button data-to="${k}">${ICON[k]}<span>${n}</span></button>`).join('');
+  // Made ahead of time: phones only open the share sheet straight after a tap, with no waiting in between.
+  let blob;
+  drawCard(w).then((b) => (blob = b)).catch((e) => say(e.message));
+  const save = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `rewind-${w.year}.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+  row.onclick = async (e) => {
+    const to = e.target.closest('button')?.dataset.to;
+    if (!to) return;
+    if (to === 'x') return void open(`https://x.com/intent/post?text=${encodeURIComponent(shareText(w))}&url=${encodeURIComponent(link)}`, '_blank', 'noopener');
+    if (to === 'linkedin') return void open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`, '_blank', 'noopener');
+    if (!blob) return say('The image is almost ready. Tap again in a second.');
+    if (to === 'save') { save(); return say('Image saved.'); }
+    // Instagram has no share link for websites. On a phone the share sheet can hand it the image, on a computer it has to be a file.
+    const file = new File([blob], `rewind-${w.year}.png`, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); } catch (err) { if (err.name !== 'AbortError') { save(); say('Image saved. Post it from the Instagram app.'); } }
+    } else { save(); say('Image saved. Post it from the Instagram app.'); }
+  };
+}

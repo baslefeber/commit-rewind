@@ -1,0 +1,11 @@
+{
+  "name": "commit-rewind",
+  "version": "1.0.0",
+  "description": "Your year in commits, as a story you can tap through and share.",
+  "type": "module",
+  "bin": { "commit-rewind": "bin/commit-rewind.js" },
+  "files": ["bin", "src", "index.html"],
+  "scripts": { "test": "node --test", "start": "python3 -m http.server 8080" },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}
