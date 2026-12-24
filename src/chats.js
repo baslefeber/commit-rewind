@@ -1,4 +1,5 @@
-// Optional: adds chat stats from a ChatGPT or Claude data export. The file is read on this device and goes nowhere.
+// Optional: what somebody talked about with ChatGPT or Claude. Either the assistant answers a question about it and the
+// answer is pasted here, or a data export is opened. Both are read on this device and go nowhere.
 
 import { givesAway } from './stats.js';
 
@@ -64,4 +65,36 @@ export function chatStats(chats, year, hideWords = []) {
     peakHour: hours.indexOf(Math.max(...hours)),
     topic: top && top[1] > 1 ? { word: top[0], count: top[1] } : null,
   };
+}
+
+/** Neither ChatGPT nor Claude lets another site read chats, so the person asks and brings back the answer. */
+export const chatQuestion = (year) => `Look back at what I talked to you about in ${year}, using your memory and our past chats. Pick the 5 things I came back to most.
+
+Answer with only a code block of 5 lines, each written like this:
+Topic | one short, dry line about it
+
+Topic is 1 to 3 words, the line is at most 9 words, and you talk to me as "you". Only use things I really asked about, and write fewer lines if you don't know enough. Leave out names of people and companies, health, money, relationships and anything else private, because I will share this publicly.`;
+
+const ASK = { ChatGPT: 'https://chatgpt.com/?q=', Claude: 'https://claude.ai/new?q=' };
+export const askUrl = (source, year) => ASK[source] + encodeURIComponent(chatQuestion(year));
+
+const trimTo = (text, n) => { const t = [...text.replace(/[*_`"“”]/g, '').replace(/\s+/g, ' ').trim()]; return t.length > n ? `${t.slice(0, n - 1).join('').trim()}…` : t.join(''); };
+
+/** @returns [{ title, text }] from the pasted answer, however the assistant dressed it up */
+export function parseAnswer(answer) {
+  if (/Topic is 1 to 3 words/.test(answer)) throw new Error('That is the question. Send it first, then copy the answer.');
+  const topics = answer.split('\n').flatMap((line) => {
+    const m = line.replace(/^[\s|>]*(?:[-*•]\s+|\d+[.)]\s*)?/, '').match(/^([^|]*\p{L}[^|]*)\|([^|]*\p{L}[^|]*)/u);
+    return m && !/^\W*topic\W*$/i.test(m[1]) ? [{ title: trimTo(m[1], 26), text: trimTo(m[2], 70) }] : [];
+  }).slice(0, 5);
+  if (!topics.length) throw new Error('That does not look like the answer. Copy the lines with a | in them.');
+  return topics;
+}
+
+/** talks is { ChatGPT: topics, Claude: topics }. Topics that name something the person hid are dropped. */
+export function talkTopics(talks, hideWords = []) {
+  const safe = Object.entries(talks).map(([source, list]) => [source, list.filter((t) => !(`${t.title} ${t.text}`.normalize('NFC').toLowerCase().match(/\p{L}{3,}/gu) || []).some((word) => givesAway(word, hideWords)))]).filter(([, list]) => list.length);
+  const topics = [];
+  for (let i = 0; i < 5; i++) for (const [, list] of safe) if (list[i] && topics.length < 5) topics.push(list[i]);
+  return topics.length ? { sources: safe.map(([source]) => source), topics } : null;
 }

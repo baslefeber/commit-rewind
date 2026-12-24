@@ -19,9 +19,10 @@ The link you share opens your year for your friends. They read it as yours ("Thi
 | GitHub | Type a username on the website, no login | Public commits only |
 | GitHub, private too | Sign in on the website, once it is [turned on](#turning-on-the-sign-in) | The repos you pick, read-only, plus your public commits |
 | Any git repo | Run it on your computer | Private repos too, from GitHub, GitLab or anywhere else |
-| ChatGPT or Claude | Add your data export, it's optional | How many chats, when, and one word from the titles |
+| ChatGPT or Claude | Tap its button, send the question, paste the answer back, it's optional | The five topics in the answer you paste |
+| ChatGPT or Claude export | Add your data export instead | How many chats, when, and one word from the titles |
 
-ChatGPT and Claude don't let other sites read your chats, so there is no connect button. Both let you ask for an export of your data in their settings.
+ChatGPT and Claude don't let other sites read your chats, so there is no real connect button. The website opens them with a question filled in, and you bring the answer back. It is what the assistant remembers, not a count. For exact numbers, ask for an export of your data in their settings.
 
 ## Private repos
 
@@ -64,7 +65,7 @@ Two repos with the same `name` are counted as one project.
 
 ## Privacy
 
-There is no tracking and nothing is stored on a server. The website talks to the GitHub API and loads a font from Google Fonts. The page from the command line loads that font too when you open it. Chat exports are read on your device and never uploaded.
+There is no tracking and nothing is stored on a server. The website talks to the GitHub API and loads a font from Google Fonts. The page from the command line loads that font too when you open it. Chat exports and pasted answers are read on your device and never uploaded.
 
 If you sign in for private repos:
 

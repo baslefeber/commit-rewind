@@ -111,11 +111,10 @@ function slides(w, opts) {
     html: `${swirl(['#f02d9b', '#ff4a2b'])}${up(0, 'h2', `You also talked to ${w.chats.sources.map(esc).join(' and ')}. A lot.`)}<div class="grow"></div>${up(0.5, 'div', fmt(w.chats.chats), 'font-weight:900;font-stretch:62%;line-height:.8;letter-spacing:-.04em;font-size:calc(var(--u)*42)')}${up(0.8, 'h1', w.chats.chats === 1 ? 'chat' : 'chats')}<div class="grow"></div>
       <div class="tag up" style="--d:1.3s"><p>You sent ${plural(w.chats.asked, 'message')}${w.chats.longest > 2 ? `, and ${fmt(w.chats.longest)} of those went into one single chat` : ''}. You started most chats around ${hourLabel(w.chats.peakHour)}.${w.chats.topic ? ` The word that kept coming back in the titles was “${esc(w.chats.topic.word)}”.` : ''}</p></div>` });
 
-  if (w.sideQuests.length) {
-    const spots = [[C.blue, '0%', '0%', -4, '#fff'], [C.red, '39%', '16%', 5], [C.yel, '1%', '33%', 3], [C.mag, '39%', '49%', -5, '#fff'], [C.ink, '0%', '65%', -2, '#fff'], [C.paper, '38%', '82%', 4]];
-    list.push({ bg: C.mint, dark: true, seconds: 11, mood: 2,
-      html: `${up(0, 'h2', you('Your side quests', 'Their side quests'))}<div class="quests">${w.sideQuests.slice(0, 6).map((q, i) => { const [c, x, y, r, t] = spots[i]; return `<div style="--c:${c};--x:${x};--y:${y};--r:${r}deg;--d:${0.4 + i * 0.5}s;${t ? `--t:${t}` : ''}"><b>${esc(q.title)}</b><span>${esc(q.text || '')}</span></div>`; }).join('')}</div>` });
-  }
+  const spots = [[C.blue, '0%', '0%', -4, '#fff'], [C.red, '39%', '16%', 5], [C.yel, '1%', '33%', 3], [C.mag, '39%', '49%', -5, '#fff'], [C.ink, '0%', '65%', -2, '#fff'], [C.paper, '38%', '82%', 4]];
+  const notes = (title, items) => `${up(0, 'h2', title)}<div class="quests">${items.slice(0, 6).map((q, i) => { const [c, x, y, r, t] = spots[i]; return `<div style="--c:${c};--x:${x};--y:${y};--r:${r}deg;--d:${0.4 + i * 0.5}s;${t ? `--t:${t}` : ''}"><b>${esc(q.title)}</b><span>${esc(q.text || '')}</span></div>`; }).join('')}</div>`;
+  if (w.talks) list.push({ bg: C.pink, dark: true, seconds: 12, mood: 2, html: notes(`What you kept asking ${w.talks.sources.map(esc).join(' and ')}`, w.talks.topics) });
+  if (w.sideQuests.length) list.push({ bg: C.mint, dark: true, seconds: 11, mood: 2, html: notes(you('Your side quests', 'Their side quests'), w.sideQuests) });
 
   list.push({ bg: '#1c0650', seconds: 10, mood: 1,
     html: `<svg class="art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">${range(70).map((i) => `<circle cx="${i * 137.5 % 400}" cy="${i * 211.3 % 860}" r="${1 + i % 3}" fill="${[C.paper, C.pink, C.lime][i % 3]}"/>`).join('')}</svg>${up(0, 'h2', `${you('Your', 'Their')} ${w.year} builder type`, 'text-align:center')}<div style="height:16px"></div><div class="persp"><div class="tarot">${tarot(w.type)}</div></div><div style="height:16px"></div>${up(2.4, 'p', esc(you(w.type.line, w.type.about)), 'text-align:center')}` });

@@ -1,6 +1,6 @@
 // The website: reads the public commits of a username, or the repos somebody picks after signing in, and starts the show.
 import { esc } from './art.js';
-import { chatStats, readExport } from './chats.js';
+import { askUrl, chatQuestion, chatStats, parseAnswer, readExport, talkTopics } from './chats.js';
 import { SIGN_IN } from './config.js';
 import { demo } from './demo.js';
 import { fetchCommits, validUser } from './github.js';
@@ -16,6 +16,7 @@ const validYear = (y) => (Number.isInteger(y) && y >= 2008 && y <= now.getFullYe
 const linked = params.get('u') || '', canSignIn = Object.values(SIGN_IN).every(Boolean);
 let year = validYear(Number(params.get('year')));
 let chats = null; // an opened ChatGPT or Claude export
+const talks = {}; // topics somebody brought back from ChatGPT or Claude
 
 const home = () => formUrl(location.pathname, year, now);
 const explain = (e) => (e instanceof TypeError ? 'GitHub could not be reached. Check your connection.' : e.message);
@@ -55,17 +56,40 @@ function wireCopy() {
   };
 }
 
-const chatButton = '<input type="file" id="chats" accept=".zip,.json" hidden><button type="button" class="link" id="pick"></button>';
+const chatButton = '<div id="ai"></div><input type="file" id="chats" accept=".zip,.json" hidden>';
+/** One tap opens ChatGPT or Claude with the question filled in, one more tap brings the answer back. */
 function wireChats(err) {
-  const pick = $('#pick'), file = $('#chats');
-  const label = () => { const n = chats && chatStats(chats, year)?.chats; pick.textContent = !chats ? 'Add your ChatGPT or Claude export' : n ? `Added ${count(n, 'chat')}. They stay on this device.` : `No chats from ${year} in that export`; };
-  label();
-  pick.onclick = () => file.click();
+  const box = $('#ai'), file = $('#chats'), names = ['ChatGPT', 'Claude'];
+  const buttons = (note = '') => {
+    box.innerHTML = `<p class="small">${Object.keys(talks).length ? 'Added. It stays on this device.' : 'Add what you talked about, if you like'}</p>
+      <div class="two">${names.map((n) => `<a class="soft" target="_blank" rel="noopener" data-ask="${n}" href="${esc(askUrl(n, year))}">${n}${talks[n] ? ' ✓' : ''}</a>`).join('')}</div>${note ? `<p class="small" role="status">${esc(note)}</p>` : ''}`;
+    // The link opens by itself. The question is copied too, for apps that open without it.
+    box.querySelectorAll('[data-ask]').forEach((a) => (a.onclick = () => { copy(chatQuestion(year)); setTimeout(() => paste(a.dataset.ask), 300); }));
+  };
+  const paste = (source, byHand) => {
+    err.textContent = '';
+    box.innerHTML = `<p class="small"><b>Send the question in ${source}, copy the answer and come back.</b> No question there? It is copied, so just paste it.</p>
+      ${byHand ? `<textarea id="answer" rows="2" aria-label="The answer from ${source}" placeholder="Paste the answer here"></textarea>` : ''}
+      <button type="button" class="soft" id="paste">${byHand ? 'Add it' : 'Paste the answer'}</button>
+      <p class="small"><button type="button" class="inline" id="skip">Never mind</button> or <button type="button" class="inline" id="pick">use an export file</button></p>`;
+    $('#skip').onclick = () => { err.textContent = ''; buttons(); };
+    $('#pick').onclick = () => file.click();
+    $('#paste').onclick = async () => {
+      let text = byHand && $('#answer').value;
+      if (!byHand) try { text = await navigator.clipboard.readText(); } catch { paste(source, true); $('#answer').focus(); return; }
+      try { talks[source] = parseAnswer(text); err.textContent = ''; buttons(); } catch (e) { if (!byHand) paste(source, true); err.textContent = e.message; }
+    };
+  };
+  buttons();
   file.onchange = async () => {
     if (!file.files[0]) return;
-    err.textContent = ''; pick.textContent = 'Reading your export...';
-    try { chats = await readExport(file.files[0]); } catch (e) { chats = null; err.textContent = e.message; }
-    label();
+    err.textContent = '';
+    try {
+      chats = await readExport(file.files[0]);
+      const n = chatStats(chats, year)?.chats;
+      buttons(n ? `Added ${count(n, 'chat')}. They stay on this device.` : `No chats from ${year} in that export.`);
+    } catch (e) { chats = null; err.textContent = e.message; }
+    file.value = '';
   };
 }
 
@@ -120,7 +144,9 @@ function form({ tab = 'public', error = '', user = '' } = {}) {
       const { commits, repoInfo, total, about } = await fetchCommits(u, year, (n) => (btn.textContent = `${n} commits so far...`));
       const w = buildStats(commits, { year, name: u, total, about, repoInfo });
       if (!w) return empty(u);
-      w.chats = chats && !openedFromLink(linked, u, history.state) ? chatStats(chats, year) : null;
+      const mine = !openedFromLink(linked, u, history.state);
+      w.chats = chats && mine ? chatStats(chats, year) : null;
+      w.talks = mine ? talkTopics(talks) : null;
       start(w, u);
     } catch (e) { btn.disabled = tabs.inert = false; btn.textContent = 'Show my year'; $('h2').textContent = `Your ${year} in commits`; err.textContent = explain(e); }
   };
@@ -199,6 +225,7 @@ function projects(user, data, note) {
     const kept = applyChoices(data, choices());
     const w = buildStats(kept.commits, { year, name: user, repoInfo: kept.repoInfo, hideWords: kept.hideWords });
     w.chats = chats && chatStats(chats, year, kept.hideWords);
+    w.talks = talkTopics(talks, kept.hideWords);
     // The link is the plain site: nobody else can open this story, and it should not say whose it is.
     play(stage, w, { link: SITE, note: 'Counted from the repos you picked and your public commits.', friend: false, home: null });
   };
