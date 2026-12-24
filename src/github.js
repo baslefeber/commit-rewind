@@ -16,6 +16,8 @@ export async function fetchCommits(user, year, onProgress = () => {}) {
   const q = `author:${user}+author-date:${year}-01-01..${year}-12-31`;
   const page = (n) => get(`/search/commits?q=${q}&sort=author-date&order=desc&per_page=100&page=${n}`);
   const first = await page(1);
+  // For a name it does not know, GitHub drops the author filter and answers with everybody's commits.
+  if (first.items.length && !first.items.some((it) => it.author?.login.toLowerCase() === user.toLowerCase())) throw new Error('GitHub does not know that username, or the profile is private.');
   const pages = Math.min(10, Math.ceil(first.total_count / 100));
   const items = [...first.items];
   for (let n = 2; n <= pages; n += 3) {
