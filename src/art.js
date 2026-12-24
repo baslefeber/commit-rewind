@@ -23,7 +23,7 @@ function hash(text) { let h = 2166136261; for (const ch of text) h = Math.imul(h
 
 /** One cover per name. Two projects only share a drawing once every drawing has been used. */
 export function covers(names) {
-  const taken = new Set(), out = {};
+  const taken = new Set(), out = { __proto__: null }; // a repo can be called __proto__ too
   for (const n of names) {
     const h = hash(n);
     let shape = h % SHAPES.length;

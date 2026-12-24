@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs';
 import { covers, esc } from '../src/art.js';
 import { chatStats, parseChats, readExport } from '../src/chats.js';
 import { demo } from '../src/demo.js';
-import { buildStats } from '../src/stats.js';
+import { defaultYear, formUrl, localCommand, openedFromLink } from '../src/links.js';
+import { fetchCommits, realTotal } from '../src/github.js';
+import { nextStep, shareText, sheetData, totalText } from '../src/share.js';
+import { buildStats, builderType } from '../src/stats.js';
 
 const c = (date, repo = 'me/a', subject = 'Fix it') => ({ date, repo, subject });
 
@@ -50,6 +53,10 @@ test('reads ChatGPT and Claude exports and keeps no titles', () => {
   assert.ok(!JSON.stringify(s).includes('shed'));
 });
 
+test('the word from the chat titles cannot give a hidden name away', () => {
+  assert.equal(chatStats([...parseChats(gpt), ...parseChats(claude)], 2026, ['gardenshop']).topic, null);
+});
+
 test('opens a zipped export', async () => {
   const name = Buffer.from('export/conversations.json'), body = deflateRawSync(JSON.stringify(claude));
   const head = Buffer.alloc(30); head.writeUInt32LE(0x04034b50); head.writeUInt16LE(8, 8); head.writeUInt16LE(name.length, 26);
@@ -63,6 +70,63 @@ test('the modules can be joined into one script without name clashes', () => {
   const code = ['art.js', 'music.js', 'share.js', 'player.js'].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
   const names = [...code.matchAll(/^(?:export )?(?:async )?(?:const|let|function) (\w+)/gm)].map((m) => m[1]);
   assert.equal(new Set(names).size, names.length);
+});
+
+test('a link shows a friend’s year, a typed name stays yours after a reload', () => {
+  assert.equal(openedFromLink('Octocat', 'octocat', null), true);
+  assert.equal(openedFromLink('octocat', 'octocat', { mine: true }), false);
+  assert.equal(openedFromLink('octocat', 'someone-else', null), false);
+  assert.equal(openedFromLink('', 'octocat', null), false);
+});
+
+test('the form link and the command only name the year when they have to', () => {
+  const dec = new Date(2026, 11, 24), jan = new Date(2027, 0, 5);
+  assert.equal(defaultYear(dec), 2026); assert.equal(defaultYear(jan), 2026);
+  assert.equal(formUrl('/commit-rewind/', 2026, dec), '/commit-rewind/');
+  assert.equal(formUrl('/commit-rewind/', 2025, dec), '/commit-rewind/?year=2025');
+  assert.equal(localCommand(2026, jan), 'npx github:baslefeber/commit-rewind ~/code');
+  assert.equal(localCommand(2025, dec), 'npx github:baslefeber/commit-rewind ~/code --year 2025');
+});
+
+test('the share sheet gets as much as the device takes', () => {
+  const pick = (can) => sheetData('img', 'text', 'url', can);
+  assert.deepEqual(pick(() => true), { files: ['img'], text: 'text', url: 'url' });
+  assert.deepEqual(pick((d) => !d.text), { files: ['img'], url: 'url' });
+  assert.deepEqual(pick((d) => !d.text && !d.url), { files: ['img'] });
+  assert.equal(pick(() => false), null);
+});
+
+test('sharing a friend’s year does not say it is yours', () => {
+  const w = demo(2026);
+  assert.match(shareText(w), /^My 2026 in code/); assert.match(shareText(w, true), /^Robin's 2026 in code/);
+  assert.match(nextStep('save', true), /Make yours/); assert.doesNotMatch(nextStep('save'), /Make yours/);
+  for (const to of ['instagram', 'x', 'linkedin', 'save', 'post']) assert.ok(nextStep(to) && nextStep(to, true));
+});
+
+test('a hidden project is not named in the text of a post', () => {
+  const w = demo(2026); w.projects[0].name = 'Private project 1';
+  assert.match(shareText(w), /^My 2026 in code: [\d,]+ commits\. /);
+});
+
+test('every builder type can be told about a friend', () => {
+  const base = { total: 100, weekend: 0, firsts: [], projects: [{ commits: 50 }, { commits: 50 }], repos: 2, streak: null };
+  const at = (h) => Array.from({ length: 24 }, (_, i) => (i === h ? 100 : 0));
+  const kinds = [{ firsts: [1, 2, 3, 4, 5] }, { hours: at(23) }, { hours: at(6) }, { weekend: 50 }, { streak: { days: 30 } }, { projects: [{ commits: 90 }, { commits: 10 }] }, { repos: 12 }, {}].map((x) => builderType({ hours: at(14), ...base, ...x }));
+  assert.equal(new Set(kinds.map((k) => k.name)).size, 8);
+  for (const k of kinds) { assert.ok(k.about); assert.doesNotMatch(k.about, /\byou/i); }
+});
+
+test('commits of strangers are never shown as somebody’s year', async () => {
+  const item = (login) => ({ sha: login, author: { login }, repository: { full_name: `${login}/a` }, commit: { author: { date: '2026-05-01T10:00:00Z' }, message: 'x' } });
+  let items; globalThis.fetch = async (u) => new Response(JSON.stringify(u.includes('/search/') ? { total_count: items.length, items } : []));
+  items = [item('stranger')]; await assert.rejects(fetchCommits('nobody', 2026), /does not know/);
+  items = [item('stranger'), item('Me')]; assert.deepEqual((await fetchCommits('me', 2026)).commits.map((x) => x.repo), ['Me/a']);
+});
+
+test('a total that counts copies of a repo is an estimate', () => {
+  assert.deepEqual(realTotal({ total_count: 900 }, 900, 900), {}); assert.deepEqual(realTotal({ total_count: 4049 }, 1000, 1000), { total: 4049 });
+  assert.deepEqual(realTotal({ total_count: 4049 }, 796, 1000), { total: 3200, about: '~' });
+  assert.equal(totalText({ total: 3200, about: '~' }), '~3,200'); assert.equal(totalText({ ...realTotal({ total_count: 2e6, incomplete_results: true }, 796, 1000) }), '796+');
 });
 
 test('a topic from the config replaces the language', () => {

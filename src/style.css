@@ -6,6 +6,7 @@ body{font-family:Archivo,"Helvetica Neue",Arial,sans-serif;color:#fff;-webkit-us
 @media(min-width:560px) and (min-height:500px){#stage{width:min(430px,46vh);height:min(94vh,932px);border-radius:36px}}
 section{--u:min(1cqw,.5cqh);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);position:absolute;inset:0;display:none;overflow:hidden;background:var(--bg);color:var(--fg,#fff);padding:calc(var(--st) + 58px) calc(var(--u)*6) calc(var(--sb) + 28px);flex-direction:column}
 section.on{display:flex}
+section:focus{outline:none}
 .paused section *,.paused section{animation-play-state:paused!important}
 section>*{position:relative;z-index:1}
 .art{position:absolute!important;inset:0;width:100%;height:100%;z-index:0!important;pointer-events:none}
@@ -30,7 +31,7 @@ p{font-size:max(15px,calc(var(--u)*4.9));line-height:1.28;font-weight:600;text-w
 /* chrome */
 #top{position:absolute;z-index:20;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);pointer-events:none;transition:opacity .3s}
 #bars{display:flex;gap:4px}
-#bars i{flex:1;height:3px;border-radius:3px;background:color-mix(in srgb,currentColor 32%,transparent);overflow:hidden}
+#bars i{flex:1;height:3px;border-radius:3px;background:#8886;background:color-mix(in srgb,currentColor 32%,transparent);overflow:hidden}
 #bars b{display:block;height:100%;background:currentColor;transform:scaleX(0);transform-origin:0 50%}
 #top div+div{display:flex;justify-content:space-between;align-items:center;margin-top:0;font-size:14px;font-weight:800}
 #top button{pointer-events:auto;width:44px;height:44px;margin-right:-8px;background:none;border:0;color:inherit;display:grid;place-items:center;cursor:pointer}
@@ -129,7 +130,12 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .share b{display:block;white-space:nowrap;font-weight:900;font-size:calc(var(--u)*4.3);line-height:1.17;letter-spacing:-.02em}
 .share .n b{font-size:calc(var(--u)*9.4);line-height:.95;letter-spacing:-.04em}
 .act{display:flex;gap:10px;margin-top:12px}
-.act button{flex:1;min-height:48px;padding:0 12px;font-size:16px}
+.act .btn{flex:1;min-height:48px;padding:0 12px;font-size:16px}
+a.btn{display:grid;place-items:center;text-decoration:none}
+a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.act a.btn{flex:2}
+.act .quiet{background:#ffffff22;color:#fff}
+.mini{display:grid;place-items:center;min-height:48px;padding:0 10px;color:inherit;font-size:14px;font-weight:700;text-underline-offset:4px}
 .count{font-size:13px;line-height:1.35;font-weight:500;opacity:.75;margin-top:10px}
 @media(prefers-reduced-motion:reduce){section *,.rows span{animation:none!important}}
 /* form, share row, long names */
@@ -140,6 +146,10 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .plate .link{background:none;border:0;min-height:44px;font-size:16px;font-weight:700;text-decoration:underline;text-underline-offset:4px;cursor:pointer;color:#fff}
 .plate .small{font-size:14px;font-weight:500;line-height:1.35}
 .plate .small a{color:var(--lime)}
+.cmd{display:grid;gap:10px;background:#ffffff1c;border-radius:24px;padding:12px 8px 8px}
+.cmd code{padding:0 8px;font:600 min(15px,3.3cqw)/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.cmd .btn{min-height:48px;padding:0 18px;font-size:16px}
+#copied:empty{display:none}
 .plate .err{color:var(--pink)}
 .plate .err:empty{display:none}
 .sharerow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
@@ -148,3 +158,32 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .sharerow svg{width:22px;height:22px}
 .opts button span,.five div,#race u{min-width:0}
 #race u{max-width:72%}
+/* public or private, and the list of projects */
+.pickone{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:99px;background:#ffffff1c}
+.pickone button{min-height:46px;border:0;border-radius:99px;background:none;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.pickone [aria-pressed=true]{background:#fff;color:var(--ink)}
+.btn:disabled{opacity:.6;cursor:default}
+.plate a.btn{padding:0 24px}
+.plate.tall{margin-top:calc(var(--st) + 30px);margin-bottom:calc(var(--sb) + 20px);padding:22px 18px 12px;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px}
+.plate.tall h2{font-size:calc(var(--u)*9);margin-bottom:8px}
+.repos{list-style:none;padding:0;flex:0 1 auto;min-height:130px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;border-block:1px solid #ffffff33;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}
+.repos li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:4px;align-items:center;padding:8px 6px 8px 0;touch-action:pan-y}
+.repos li+li{border-top:1px solid #ffffff1c}
+.plate .repos [type=checkbox]{padding:0;min-height:0;appearance:none;-webkit-appearance:none;width:44px;height:44px;margin:0;border:10px solid transparent;border-radius:18px;background:#ffffff2e padding-box;display:grid;place-items:center;cursor:pointer}
+.plate .repos [type=checkbox]:checked{background-color:var(--lime)}
+.repos [type=checkbox]:checked::before{content:"";width:12px;height:6px;margin-top:-4px;border:solid var(--ink);border-width:0 0 3px 3px;rotate:-45deg}
+.repos [type=checkbox]:focus-visible{outline:3px solid var(--pink);outline-offset:-6px}
+.plate .repos .name{min-height:44px;padding:0 12px;border-radius:12px;font-size:16px;background:#ffffff1c;color:#fff;text-overflow:ellipsis;touch-action:pan-y}
+.repos .name::placeholder{color:#fff;opacity:.72}
+.repos .name:has(+small){grid-column:2/-1}
+.repos .one{margin-left:4px}
+.repos small{grid-column:2/-1;display:flex;gap:10px;justify-content:space-between;font-size:13px;font-weight:500;opacity:.75;padding:5px 2px 0 12px}
+.repos small .cut{padding:0}
+.repos small span+span{flex:none}
+.repos .off .name,.repos .off small,.repos .off .one{opacity:.45}
+.soft{border:0;border-radius:12px;min-height:44px;padding:0 12px;background:#ffffff2e;color:#fff;font-size:14px;font-weight:750;cursor:pointer}
+.foot{text-align:center}
+.foot .link{font-size:15px}
+.plate .inline{border:0;background:none;padding:0;font:inherit;color:var(--lime);text-decoration:underline;cursor:pointer}
+.credit{display:flex;justify-content:center;gap:22px;margin-bottom:-18px}
+.credit a{display:grid;place-items:center;min-height:44px;color:inherit;font-size:13px;font-weight:650;opacity:.8;text-underline-offset:4px}

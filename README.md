@@ -10,11 +10,14 @@ Your year in commits, as a story you can tap through and share. Made for phones,
 
 You get your commit count, top projects, top languages, a month by month race between your projects, your busiest hour, your biggest days, the word you repeat most, your longest break and a builder type. The last slide has a 1080 x 1920 image for Instagram, X and LinkedIn.
 
+The link you share opens your year for your friends. They read it as yours ("This was octocat's 2026"), and the last slide has a Make yours button that takes them to the username form.
+
 ## What it can read
 
 | Source | How | What it sees |
 | --- | --- | --- |
 | GitHub | Type a username on the website, no login | Public commits only |
+| GitHub, private too | Sign in on the website, once it is [turned on](#turning-on-the-sign-in) | The repos you pick, read-only, plus your public commits |
 | Any git repo | Run it on your computer | Private repos too, from GitHub, GitLab or anywhere else |
 | ChatGPT or Claude | Add your data export, it's optional | How many chats, when, and one word from the titles |
 
@@ -22,19 +25,22 @@ ChatGPT and Claude don't let other sites read your chats, so there is no connect
 
 ## Private repos
 
+The first screen lets you choose "Public only" or "Private too". The sign-in for private repos is not turned on yet, so for now "Private too" gives you the command below, with a button to copy it. You get the same command if you have no public commits.
+
 You need Node 20 or newer and git.
 
 ```sh
 npx github:baslefeber/commit-rewind ~/code
 ```
 
-It looks for git repos in that folder and writes `rewind-2026.html`. Open it in a browser, or send it to your phone.
+It looks for git repos in that folder and writes `rewind-2026.html`. Open it in a browser, or send it to your phone. The last slide has small links to the website and this repo, for whoever you send it to.
 
 | Option | What it does |
 | --- | --- |
 | `--year 2025` | Pick a year |
 | `--author me@work.com` | Also count this email, repeat it for more |
 | `--name Robin` | The name on the cover |
+| `--hide-names` | Call every project "Private project 1" and so on, unless you gave it a name in the config |
 | `--chats export.zip` | Add a ChatGPT or Claude export |
 | `--config rewind.json` | Rename things, see below |
 
@@ -58,16 +64,30 @@ Two repos with the same `name` are counted as one project.
 
 ## Privacy
 
-There is no server and no tracking. The website talks to the GitHub API and loads a font from Google Fonts. Chat exports are read on your device and never uploaded.
+There is no tracking and nothing is stored on a server. The website talks to the GitHub API and loads a font from Google Fonts. The page from the command line loads that font too when you open it. Chat exports are read on your device and never uploaded.
 
-The page from the command line has your project names and counts in it, but no commit messages apart from your most used word. Check the names before you share it, and use `hide` or `name` for anything private.
+If you sign in for private repos:
+
+- It can read the repos you pick and can't change anything. The page asks GitHub for your commits, not for your files.
+- One small function swaps GitHub's sign-in code for a token, because GitHub wants a secret for that step. It stores and logs nothing. The code is in `server/index.ts`.
+- The token stays in your browser tab and is dropped as soon as your commits are in.
+- Before the story starts you see your projects. Private names are hidden until you show them, and you can rename a project or leave it out. Parts of a hidden name can't turn up as your most used word either.
+- The link you share is the plain site address. Only the image and the text of your post hold your numbers, with the names you chose.
+
+The page from the command line has your project names and counts in it, but no commit messages apart from your most used word. Check the names before you share it, and use `--hide-names`, `hide` or `name` for anything private.
 
 ## Good to know
 
-- GitHub search gives at most 1,000 commits. If you have more public commits, the website shows your real total and uses the latest ones for the rest.
+- GitHub search gives at most 1,000 commits. If you have more public commits, the website uses your latest ones and shows GitHub's total. GitHub counts a commit again in every copy of a repo, so with copies around the total is an estimate (`~3,200`) or a minimum (`800+`).
 - GitHub search only looks at default branches, and allows a few lookups per minute.
-- Instagram has no share link for websites. On a phone the button opens your share sheet, on a computer it saves the image.
+- Instagram has no share link for websites. On a phone the button opens your share sheet with the image, plus your link if the phone accepts both. On a computer it saves the image.
 - LinkedIn only takes a link, so save the image first if you want it in your post.
+
+## Turning on the sign-in
+
+1. Register a [GitHub App](https://github.com/settings/apps/new). Repository permission: Contents, read-only. No webhook. Use the address of the site as both callback URL and setup URL, and tick "Redirect on update". Let any account install it.
+2. Run `server/index.ts` on Supabase Edge Functions or anything else with Deno, with `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `SITE_ORIGIN` (like `https://you.github.io`, no slash at the end). It has to be open to requests without a login.
+3. Fill in `src/config.js`. All three values are public. While one is empty, the website shows the command instead.
 
 ## Working on it
 
@@ -78,6 +98,6 @@ npm start   # http://localhost:8080
 npm test
 ```
 
-To host your own copy, change `SITE` in `src/share.js` and the links in `index.html`.
+To host your own copy, change `SITE`, `REPO` and `AUTHOR` in `src/share.js`, the command in `src/links.js`, and the links in `src/app.js` and `index.html`.
 
-MIT licensed. Not connected to Spotify, GitHub, OpenAI or Anthropic.
+MIT licensed. Not connected to GitHub, OpenAI or Anthropic.

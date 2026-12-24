@@ -1,0 +1,22 @@
+// Swaps a GitHub sign-in code for a token. GitHub wants a secret for that step, and a secret cannot live in a web page.
+// Nothing is stored or logged. Runs on Supabase Edge Functions or anything else with Deno.
+const SITE = Deno.env.get("SITE_ORIGIN") ?? "";
+
+export async function handle(req: Request, env = { id: Deno.env.get("GITHUB_CLIENT_ID") ?? "", secret: Deno.env.get("GITHUB_CLIENT_SECRET") ?? "", site: SITE }): Promise<Response> {
+  const headers = { "Access-Control-Allow-Origin": env.site, "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST", "Cache-Control": "no-store", "Content-Type": "application/json", Vary: "Origin" };
+  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (req.method !== "POST" || !env.site || req.headers.get("origin") !== env.site) return reply(403, { error: "not allowed" });
+  const { code, verifier } = (await req.json().catch(() => null)) ?? {};
+  if (!/^[\w-]{10,200}$/.test(code ?? "") || !/^[\w-]{43,128}$/.test(verifier ?? "")) return reply(400, { error: "bad request" });
+  const res = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ client_id: env.id, client_secret: env.secret, code, code_verifier: verifier }),
+  });
+  const data = await res.json().catch(() => ({}));
+  // Only the short-lived token goes back, never the refresh token.
+  return data.access_token ? reply(200, { token: data.access_token }) : reply(401, { error: "refused" });
+}
+
+if (import.meta.main) Deno.serve((req) => handle(req));

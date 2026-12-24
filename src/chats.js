@@ -1,7 +1,10 @@
 // Optional: adds chat stats from a ChatGPT or Claude data export. The file is read on this device and goes nowhere.
 
+import { givesAway } from './stats.js';
+
 /** Lists a zip's entries and unpacks the ones whose name matches. Enough zip for these exports, without a dependency. */
 export async function unzip(blob, match) {
+  if (!globalThis.DecompressionStream) throw new Error('This browser cannot open zip files. Unzip it and pick conversations.json instead.');
   const tail = new DataView(await blob.slice(Math.max(0, blob.size - 65557)).arrayBuffer());
   let e = tail.byteLength - 22;
   while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;
@@ -29,8 +32,8 @@ export function parseChats(json) {
   const list = Array.isArray(json) ? json : json?.conversations;
   if (!Array.isArray(list)) throw new Error('That does not look like a ChatGPT or Claude export.');
   return list.flatMap((c) => {
-    if (c?.mapping) return [{ source: 'ChatGPT', title: c.title || '', started: new Date(c.create_time * 1000), asked: Object.values(c.mapping).filter((n) => n?.message?.author?.role === 'user').length }];
-    if (Array.isArray(c?.chat_messages)) return [{ source: 'Claude', title: c.name || '', started: new Date(c.created_at), asked: c.chat_messages.filter((m) => m.sender === 'human').length }];
+    if (c?.mapping) return [{ source: 'ChatGPT', title: String(c.title || ''), started: new Date(c.create_time * 1000), asked: Object.values(c.mapping).filter((n) => n?.message?.author?.role === 'user').length }];
+    if (Array.isArray(c?.chat_messages)) return [{ source: 'Claude', title: String(c.name || ''), started: new Date(c.created_at), asked: c.chat_messages.filter((m) => m.sender === 'human').length }];
     return [];
   });
 }
@@ -44,15 +47,15 @@ export async function readExport(file) {
 const STOP = new Set('the and for with from into how what why when can does your you are not chat new using use about help create make fix add get vs untitled request question explanation overview guide explained een het van voor und der die das les des pour'.split(' '));
 
 /** Only counts and one word from the titles are kept. No title or message ends up in the page. */
-export function chatStats(chats, year) {
+export function chatStats(chats, year, hideWords = []) {
   const mine = chats.filter((c) => c.started.getFullYear() === year && c.asked > 0);
   if (!mine.length) return null;
   const hours = Array(24).fill(0), words = new Map();
   for (const c of mine) {
     hours[c.started.getHours()]++;
-    for (const w of new Set(c.title.toLowerCase().match(/\p{L}{3,}/gu) || [])) if (!STOP.has(w)) words.set(w, (words.get(w) || 0) + 1);
+    for (const w of new Set(c.title.normalize('NFC').toLowerCase().match(/\p{L}{3,}/gu) || [])) if (!STOP.has(w)) words.set(w, (words.get(w) || 0) + 1);
   }
-  const top = [...words].sort((a, b) => b[1] - a[1])[0];
+  const top = [...words].sort((a, b) => b[1] - a[1]).find(([word]) => !givesAway(word, hideWords));
   return {
     chats: mine.length,
     asked: mine.reduce((n, c) => n + c.asked, 0),
