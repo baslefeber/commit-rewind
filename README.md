@@ -2,9 +2,11 @@
 
 Your year in commits, as a story you can tap through and share. Made for phones, with its own music.
 
-![Four slides from the demo](screenshot.png)
+## [▶ Open Commit Rewind](https://baslefeber.github.io/commit-rewind/)
 
-**[Try it with your GitHub username](https://baslefeber.github.io/commit-rewind/)** or [see the demo](https://baslefeber.github.io/commit-rewind/?demo).
+**Nothing to download or install.** Open the website, type your GitHub username, tap through your year. Or [see the demo](https://baslefeber.github.io/commit-rewind/?demo) first.
+
+[![Four slides from the demo](screenshot.png)](https://baslefeber.github.io/commit-rewind/)
 
 You get your commit count, top projects, top genres, a month by month race between your projects, your loudest hour, your biggest days, the word you repeat most, your longest break and a builder type. The last slide has a 1080 x 1920 image for Instagram, X and LinkedIn.
 
