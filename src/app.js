@@ -5,7 +5,7 @@ import { DESIGNS, drawCard } from './cards.js';
 import { SIGN_IN } from './config.js';
 import { demo } from './demo.js';
 import { fetchCommits } from './github.js';
-import { defaultYear, formUrl, localCommand, openedFromLink, readUser } from './links.js';
+import { defaultYear, formUrl, inAppHint, localCommand, nameFirstUrl, openedFromLink, readUser } from './links.js';
 import { coverRows, play } from './player.js';
 import { addPublic, applyChoices, fetchPrivate, finishSignIn, firstChoices, forgetYear, hasRepos, hideNames, installUrl, isPicking, keepYear, keptYear, nameWords, signIn, signOut, startAgain, startPicking, startedHere, withoutTools } from './private.js';
 import { copyText, fmt, openSheet } from './share.js';
@@ -22,7 +22,7 @@ let chats = null; // the counts from a ChatGPT or Claude export
 const talks = {}; // topics somebody brought back from ChatGPT or Claude
 let from = ''; // whose public year was on screen before the sign-in
 
-const home = () => formUrl(location.pathname, year, now);
+const home = () => formUrl(location.pathname, year, now), makeYours = () => nameFirstUrl(location.pathname, year, now);
 const explain = (e) => (e instanceof TypeError ? 'Something went wrong here. Try again.' : e.message);
 const count = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
@@ -51,9 +51,9 @@ function start(w, user, extra) {
   const friend = !!user && openedFromLink(linked, user, history.state);
   if (user) history.replaceState({ ...history.state, mine: !friend }, '', `?u=${user}&year=${year}${friend && told ? `&type=${encodeURIComponent(told)}` : ''}`);
   if (!friend) from = user || '';
-  const note = !user ? 'This is a made-up person. Try it with your own year.' : friend ? `${user.length > 24 ? 'This' : user} was ${w.type.name}. Which one are you?`
+  const note = !user ? 'This is a made-up person. Try it with your own year.' : friend ? `${told && told !== w.type.name ? `The link said ${told}, but the numbers now say` : `${user.length > 24 ? 'This' : user} was`} ${w.type.name}. Which one are you?`
     : ['Public commits only, merges left out.', extra].filter(Boolean).join(' ');
-  const { go, count: slides } = play(stage, w, { end: () => history.replaceState({ ...history.state, end: true }, ''), byName: !!user, badge: !!user && !friend, note, friend, home: friend || !user ? home() : null, addPrivate: canSignIn && user && !friend ? signInNow : null });
+  const { go, count: slides } = play(stage, w, { end: () => history.replaceState({ ...history.state, end: true }, ''), byName: !!user, badge: !!user && !friend, note, friend, home: friend || !user ? makeYours() : null, addPrivate: canSignIn && user && !friend ? signInNow : null });
   if (history.state?.end) go(slides - 1); else announce(); // back from another app, so go on with the cards
 }
 
@@ -125,8 +125,8 @@ function empty(user, mine) {
 }
 
 /** A friend's link that shows no year. The buttons are for the visitor. */
-function nothing(text, again) {
-  screen(`<h2>No story here</h2><p class="small" style="overflow-wrap:anywhere">${esc(text)}</p><a class="btn" href="${esc(home())}">Make yours</a>${again ? '<button class="link" id="again">Try again</button>' : ''}`);
+function nothing(text, again, title = 'No story here') {
+  screen(`<h2>${title}</h2><p class="small" id="why" role="status" style="overflow-wrap:anywhere">${esc(text)}</p><a class="btn" href="${esc(makeYours())}">Make yours</a>${again ? '<button class="link" id="again">Try again</button>' : ''}`);
   if (again) $('#again').onclick = again;
 }
 
@@ -143,12 +143,13 @@ const signInFrom = () => signIn(SIGN_IN, year).catch((e) => { const err = $('.er
 const INPUT = (user, label) => `<input id="user" name="user" value="${esc(user)}" placeholder="GitHub username"${label ? ' aria-label="Your GitHub username"' : ''} autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">`;
 const PUBLIC = (user, error) => `<form><label for="user" class="small">Your GitHub username. No login needed.</label>${INPUT(user)}
     <p class="small err" role="alert">${esc(error)}</p><button class="btn">Show my year</button></form>${chatButton}`;
-/** With the sign-in on, both ways are on one screen, the one that sees everything first. */
-const BOTH = (user, error) => `<button type="button" class="btn" id="signin">Sign in with GitHub</button>
+/** With the sign-in on, both ways are on one screen, the one that sees everything first. With ?public in the address the username comes first. */
+const SIGN = (look) => `<button type="button" class="${look}" id="signin">Sign in with GitHub</button>
     <p class="small">Free. GitHub asks you to sign in, and then which repos to count, private ones too. It can only read.</p>
-    <details class="small"><summary>What we read, and what GitHub says</summary><p>We read dates, commit messages and project names, not your code. A commit is one saved change. The ones that AI tools like Claude or Lovable made for you count too. It all goes from GitHub to this tab. It is gone when you close the tab, unless your browser reopens it within two hours. GitHub may say that the app can act on your behalf. That is its standard text for apps like this. All this one can do is read.</p></details>
-    <p class="or small"><span>or only public commits, no login</span></p>
-    <form class="one">${INPUT(user, true)}<button class="soft" id="public">Show</button><p class="small err" role="alert">${esc(error)}</p></form>
+    <details class="small"><summary>What we read, and what GitHub says</summary><p>We read dates, commit messages and project names, not your code. A commit is one saved change. The ones that AI tools like Claude or Lovable made for you count too. It all goes from GitHub to this tab. It is gone when you close the tab, unless your browser reopens it within two hours. GitHub may say that the app can act on your behalf. That is its standard text for apps like this. All this one can do is read.</p></details>`;
+const NAME = (user, error, look) => `<form class="one">${INPUT(user, true)}<button class="${look}" id="public">Show</button><p class="small err" role="alert">${esc(error)}</p></form>`;
+const BOTH = (user, error) => `${params.has('public') ? `<p class="small">Type your GitHub username. No login needed.</p>${NAME(user, error, 'btn')}<p class="or small"><span>or count private repos too</span></p>${SIGN('soft pill')}`
+    : `${SIGN('btn')}<p class="or small"><span>or only public commits, no login</span></p>${NAME(user, error, 'soft')}`}
     ${chatButton}<p class="small mouse"><a href="https://github.com/baslefeber/commit-rewind#private-repos">Run it on your computer</a> instead</p>`;
 
 /** The first card of the demo, so people see what they get. It is drawn when the screen is already there. */
@@ -160,8 +161,9 @@ async function peek() {
 
 /** The first screen. tab is public or private, for when the sign-in is off. */
 function form({ tab = 'public', error = '', user = '' } = {}) {
+  const hint = inAppHint(navigator.userAgent, !!navigator.share);
   screen(`<div class="hello"><div><h1>Your ${year} in commits</h1><p>What you built, as a story to tap through and share.</p></div><a class="peek" href="?demo"><span>See a demo</span></a></div>
-    ${canSignIn ? BOTH(user, error) : `<div class="pickone" role="group" aria-label="Which commits to count">${[['public', 'Public only'], ['private', 'Private too']].map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
+    ${hint ? `<p class="small">${hint}</p>` : ''}${canSignIn ? BOTH(user, error) : `<div class="pickone" role="group" aria-label="Which commits to count">${[['public', 'Public only'], ['private', 'Private too']].map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
     ${tab === 'public' ? PUBLIC(user, error) : PRIVATE()}`}`);
   setTimeout(peek, 50);
   if (canSignIn) $('#signin').onclick = signInNow;
@@ -175,6 +177,13 @@ function form({ tab = 'public', error = '', user = '' } = {}) {
   $('form').onsubmit = (e) => { e.preventDefault(); const typed = readUser($('#user').value); if (typed.error) err.textContent = typed.error; else load(typed.user); };
 }
 
+/** When GitHub wants a break, the line on the screen says so for as long as it takes. It does not try again by itself, because everybody on the same network would do that at the same moment. */
+const LIMIT = ` It only answers a few questions a minute, for everybody on your network together.${canSignIn ? ' Signing in has its own limit.' : ''}`;
+function whenOver(line, e) {
+  const text = line.textContent;
+  setTimeout(() => { if (line.isConnected && line.textContent === text) line.textContent = 'The wait is over. You can try again now.'; }, e.wait * 1000);
+}
+
 /** Reads somebody's public commits and starts the story. */
 async function load(user) {
   const mine = !openedFromLink(linked, user, history.state), say = waiting(mine ? 'Counting your commits' : `Counting ${user}'s commits`, 'Asking GitHub...');
@@ -185,7 +194,13 @@ async function load(user) {
     w.chats = mine ? chats : null;
     w.talks = mine ? talkTopics(talks) : null;
     start(w, user, note);
-  } catch (e) { if (mine) form({ user, error: explain(e) }); else nothing(e.status === 404 || e.status === 422 ? `GitHub does not know ${user}, or the profile is private.` : explain(e), () => load(user)); }
+  } catch (e) {
+    const unknown = e.status === 404 || e.status === 422, text = explain(e) + (e.wait ? LIMIT : '');
+    if (mine) form({ user, error: text });
+    else if (unknown) nothing(`GitHub does not know ${user}, or the profile is private.`, () => load(user));
+    else nothing(text, () => load(user), e.wait ? 'GitHub needs a break' : 'That did not work');
+    if (e.wait) whenOver($(mine ? '.err' : '#why'), e);
+  }
 }
 
 /** Signed in, but GitHub has no repos for us yet. Looks every few seconds and carries on as soon as there are some. */
@@ -311,10 +326,13 @@ function chooser(box, { repos, total, hand, data, choices, isPrivate, user, sign
       r.name.placeholder = r.use.checked ? repoInfo[r.repo].name : 'Left out';
       if (r.one) { r.one.textContent = r.name.value.trim() ? 'Hide' : 'Show'; r.one.disabled = !r.use.checked; r.one.setAttribute('aria-label', `${r.one.textContent} the name of ${r.repo}`); }
     }
-    if (secret.length) find('#all').textContent = secret.every((r) => !r.name.value.trim()) ? 'Show all names' : 'Hide all private names';
+    if (secret.length) find('#all').textContent = secret.every((r) => !r.name.value.trim()) ? 'Show all names' : `Hide all ${secret.length > 2 ? `${secret.length} ` : ''}private names`;
     const kept = rows.filter((r) => r.use.checked), none = !kept.some((r) => ai || hand[r.repo]);
-    find('#done').disabled = none; find('#hint').textContent = none ? (kept.length ? 'Without the AI tools there is nothing left to count.' : 'Keep at least one project.') : 'Untick a project to leave it out, or hide its name.';
+    find('#done').disabled = none; find('#hint').textContent = none ? (kept.length ? 'Without the AI tools there is nothing left to count.' : 'Keep at least one project.') : `${repos.length > 3 ? `${repos.length} projects. Untick one` : 'Untick a project'} to leave it out, or hide its name.`;
   };
+  // The bottom of the list fades for as long as there is more below.
+  const list = find('.repos'), fade = () => list.classList.toggle('more', list.scrollHeight - list.scrollTop - list.clientHeight > 8);
+  list.onscroll = fade; new ResizeObserver(fade).observe(list);
   find('.repos').oninput = refresh; if (find('#tools')) find('#tools').onchange = refresh;
   find('.repos').onclick = (e) => {
     const r = rows.find((x) => x.one && x.one === e.target.closest('button'));

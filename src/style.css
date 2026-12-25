@@ -75,6 +75,7 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .plate .one{grid-template-columns:1fr auto;gap:8px}
 .plate .one input{padding:0 18px;font-size:16px}
 .plate .one .soft{padding:0 18px}
+.plate .one .btn{padding:0 22px}
 .plate .one .err{grid-column:1/-1}
 @media(pointer:coarse){.mouse{display:none}}
 /* number */
@@ -189,6 +190,7 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 /* the height of the button, so the cards stay the same size when it comes and goes */
 .say{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}
 .count{flex:1;font-size:13px;line-height:1.35;font-weight:500;opacity:.75;overflow-wrap:anywhere}
+.count a{color:inherit;font-weight:800;text-underline-offset:3px}
 .count.warn{opacity:1;font-weight:700}
 .count.ask{opacity:1;font-size:16px;line-height:1.2;font-weight:800}
 .say .soft{flex:none;border-radius:99px;background:#fff;color:var(--ink)}
@@ -231,6 +233,7 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .plate.tall{margin-top:calc(var(--st) + 30px);margin-bottom:calc(var(--sb) + 20px);padding:22px 18px 12px;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px}
 .plate.tall h2{font-size:calc(var(--u)*9);margin-bottom:8px}
 .repos{list-style:none;padding:0;flex:0 1 auto;min-height:130px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;border-block:1px solid #ffffff33;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}
+.repos.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),#0002);mask-image:linear-gradient(#000 calc(100% - 56px),#0002)}
 .repos li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:4px;align-items:center;padding:8px 6px 8px 0;touch-action:pan-y}
 .repos li+li{border-top:1px solid #ffffff1c}
 .plate .repos [type=checkbox],.plate .sign [type=checkbox]{padding:0;min-height:0;appearance:none;-webkit-appearance:none;width:44px;height:44px;margin:0;border:10px solid transparent;border-radius:18px;background:#ffffff2e padding-box;display:grid;place-items:center;cursor:pointer}

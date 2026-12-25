@@ -1,7 +1,9 @@
-// Writes a page and a badge per builder type, from the drawings and the rules in src. Run it after a change there:
-//   npm run pages              the pages and the badges
+// Writes a page and a badge per builder type, from the drawings and the rules in src, and puts the version of src in index.html.
+// Run it after every change in src:
+//   npm run pages              the pages, the badges and the version
 //   npm run pages -- --images  the link previews too, that needs Playwright
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -78,7 +80,7 @@ const typePage = (t) => html({ page: `type/${t.slug}/`, up: '../../', color: t.c
 <div class="side">
 <h1><span id="who">One of eight builder types</span> ${t.name.replace(/ (\S+)$/, '\u00a0$1')} <span id="when"></span></h1>
 <p>${t.how}</p>
-<div class="go"><a class="btn" href="../../">Which one are you?</a><a class="btn second" id="year" hidden>See their year</a></div>
+<div class="go"><a class="btn" href="../../?public">Which one are you?</a><a class="btn second" id="year" hidden>See their year</a></div>
 ${about}
 <nav aria-label="The other seven types">
 ${types.filter((o) => o !== t).map((o) => `<a href="../${o.slug}/"><img src="../${o.slug}/art.svg" width="44" height="50" alt="" loading="lazy">${o.name}</a>`).join('\n')}
@@ -92,7 +94,7 @@ const indexPage = () => html({ page: 'type/', up: '../', color: C.lime, title: '
 <header>
 <h1>Which builder type are you?</h1>
 <p>There are eight. Your strongest habit of the year decides.</p>
-<div class="go"><a class="btn" href="../">Find out</a></div>
+<div class="go"><a class="btn" href="../?public">Find out</a></div>
 ${about}
 </header>
 <ul>
@@ -106,8 +108,22 @@ const art = (name, attributes) => `<svg xmlns="http://www.w3.org/2000/svg" viewB
 // The fonts of the reader's own computer, and room to spare for the wide ones. The line around it keeps it apart from a dark page.
 const badge = (t) => `<svg xmlns="http://www.w3.org/2000/svg" width="232" height="56" viewBox="0 0 232 56" role="img" aria-label="${t.name}, my builder type on Commit Rewind"><title>${t.name}, my builder type on Commit Rewind</title><clipPath id="b"><rect width="232" height="56" rx="12"/></clipPath><g clip-path="url(#b)"><rect width="232" height="56" fill="${C.ink}"/>${art(t.name, 'x="0" y="0" width="56" height="56" preserveAspectRatio="xMidYMid slice"')}</g><rect x=".5" y=".5" width="231" height="55" rx="11.5" fill="none" stroke="#8b8b8b" stroke-opacity=".6"/><g font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"><text x="68" y="26" fill="#fff" font-size="18" font-weight="800">${t.name}</text><text x="68" y="43" fill="${C.lime}" font-size="11" font-weight="600">My Commit Rewind type</text></g></svg>\n`;
 
+/**
+ * The start page, with the version of src behind every file from there. A browser keeps files for ten minutes, each on its own clock, so right after
+ * a release it could put an old file next to a new one. With the version in the address it never does. The import map does the same for what the files import.
+ */
+const startPage = () => {
+  const names = readdirSync(join(ROOT, 'src')).sort(), hash = createHash('sha256');
+  for (const f of names) hash.update(`${f}\n${readFileSync(join(ROOT, 'src', f), 'utf8')}\n`);
+  const v = `?v=${hash.digest('hex').slice(0, 8)}`, modules = names.filter((f) => f.endsWith('.js'));
+  return readFileSync(join(ROOT, 'index.html'), 'utf8')
+    .replace(/<script type="importmap">.*/, () => `<script type="importmap">${JSON.stringify({ imports: Object.fromEntries(modules.map((f) => [`./src/${f}`, `./src/${f}${v}`])) })}</script>`)
+    .replace(/(<link rel="modulepreload".*\n)+/, () => modules.map((f) => `<link rel="modulepreload" href="src/${f}${v}">\n`).join(''))
+    .replace(/src\/style\.css[^"]*/, () => `src/style.css${v}`).replace(/src="src\/app\.js[^"]*/, () => `src="src/app.js${v}`);
+};
+
 /** Every file by its path, so a test can see if somebody forgot to run this. */
-export const files = () => Object.fromEntries([['type/index.html', indexPage()], ...types.flatMap((t) => [
+export const files = () => Object.fromEntries([['index.html', startPage()], ['type/index.html', indexPage()], ...types.flatMap((t) => [
   [`type/${t.slug}/index.html`, typePage(t)], [`type/${t.slug}/art.svg`, `${art(t.name, 'width="528" height="604"')}\n`], [`badge/${t.slug}.svg`, badge(t)]])]);
 
 /** The pictures that X, LinkedIn, WhatsApp and Slack show with the link. X puts the title over the lower left corner, so nothing to read goes there. */

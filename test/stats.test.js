@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { covers, esc } from '../src/art.js';
 import { chatStats, parseChats, readExport, talkTopics } from '../src/chats.js';
 import { demo } from '../src/demo.js';
-import { defaultYear, formUrl, localCommand, openedFromLink, readUser } from '../src/links.js';
+import { defaultYear, formUrl, inAppHint, localCommand, nameFirstUrl, openedFromLink, readUser } from '../src/links.js';
 import { fetchCommits, realTotal } from '../src/github.js';
 import { DESIGNS, lineUp, pace } from '../src/cards.js';
 import { badgeCode, nextStep, percent, totalText, typeLink } from '../src/share.js';
@@ -135,6 +135,7 @@ test('the form link and the command only name the year when they have to', () =>
   assert.deepEqual([dec, jan, new Date(2027, 2, 31, 23), new Date(2027, 3, 1)].map(defaultYear), [2026, 2026, 2026, 2027]);
   assert.equal(formUrl('/commit-rewind/', 2026, dec), '/commit-rewind/');
   assert.equal(formUrl('/commit-rewind/', 2025, dec), '/commit-rewind/?year=2025');
+  assert.equal(nameFirstUrl('/commit-rewind/', 2026, dec), '/commit-rewind/?public'); assert.equal(nameFirstUrl('/commit-rewind/', 2025, dec), '/commit-rewind/?year=2025&public');
   assert.equal(localCommand(2026, dec), 'npx github:baslefeber/commit-rewind ~/code');
   assert.match(localCommand(2026, jan), / --year 2026$/); assert.match(localCommand(2027, jan), / --year 2027$/);
   assert.equal(localCommand(2025, dec), 'npx github:baslefeber/commit-rewind ~/code --year 2025');
@@ -230,7 +231,11 @@ test('a username can be pasted as a link, and an email address gets a useful ans
 
 test('the page loads every module up front and does not wait for the font', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.deepEqual([...page.matchAll(/modulepreload" href="src\/(.+?)"/g)].map((m) => m[1]), readdirSync(new URL('../src', import.meta.url)).filter((f) => f.endsWith('.js')).sort());
+  const files = readdirSync(new URL('../src', import.meta.url)).filter((f) => f.endsWith('.js')).sort(), v = page.match(/src="src\/app\.js(\?v=[0-9a-f]{8})"/)[1];
+  assert.deepEqual([...page.matchAll(/modulepreload" href="src\/(.+?)"/g)].map((m) => m[1]), files.map((f) => f + v)); assert.ok(page.includes(`src/style.css${v}"`));
+  // Every import goes to the same version, and a browser only follows the map when it comes before the first module.
+  assert.deepEqual(JSON.parse(page.match(/<script type="importmap">(.*)<\/script>/)[1]).imports, Object.fromEntries(files.map((f) => [`./src/${f}`, `./src/${f}${v}`])));
+  assert.ok(page.indexOf('id="heal"') < page.indexOf('"importmap"') && page.indexOf('"importmap"') < page.indexOf('modulepreload" href'));
   assert.match(page, /id="font" rel="stylesheet" media="print"/); assert.match(page, /<h1>Your year in commits/);
 });
 
@@ -246,4 +251,10 @@ test('a card with a topic from a private name says so', () => {
   const info = { 'me/secret-shop': { private: true, name: 'secret-shop' }, 'me/weather-app': { private: true, name: 'weather-app' } }, topic = (title) => talkTopics({ Claude: [{ title, text: 'you built the app' }] }, [], info, 'me').secret;
   assert.equal(topic('secret-shop'), 'secret'); assert.equal(topic('Bread'), undefined);
   assert.ok(talkTopics({ Claude: [{ title: 'Bread', text: 'the oven' }] }, ['weather', 'app']));
+});
+
+test('inside another app the first screen says what works better in a browser', () => {
+  const android = 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Instagram 360.0', iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/21F90 [LinkedInApp]/9.30';
+  assert.match(inAppHint(android, false), /^To save your card later/); assert.match(inAppHint(android, true), /^Signing in works best/); assert.match(inAppHint(iphone, true), /^Signing in works best/);
+  for (const plain of ['Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36', 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1']) assert.equal(inAppHint(plain, false), '');
 });

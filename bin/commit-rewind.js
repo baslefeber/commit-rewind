@@ -102,9 +102,9 @@ function page(w) {
   const code = ['art.js', 'types.js', 'music.js', 'share.js', 'cards.js', 'player.js'].map(read).join('\n').replace(/^import .*$/gm, '').replace(/^export /gm, '');
   const json = JSON.stringify(w).replace(/</g, '\\u003c');
   return readFileSync(join(root, 'index.html'), 'utf8')
-    .replace('<link rel="stylesheet" href="src/style.css">', () => `<style>\n${read('style.css')}</style>`)
+    .replace(/<link rel="stylesheet" href="src\/style\.css[^>]*>/, () => `<style>\n${read('style.css')}</style>`)
     .replace(/<title>.*/, `<title>Commit Rewind ${w.year}</title>`).replace(/<(meta property="og:|meta name="(twitter|description)|link rel="(canonical|modulepreload)).*\n/g, '')
-    .replace('<script type="module" src="src/app.js"></script>', () => `<script type="module">\n${code}\nconst w = ${json};\nplay(document.getElementById('stage'), w, { home: SITE, local: true, badge: true, note: 'Counted from local git history, merges left out.' });\n</script>`);
+    .replace(/<!-- npm run pages.*\n/, '').replace(/<script (id="heal"|type="importmap").*\n/g, '').replace(/<script type="module" src="src\/app\.js[^>]*><\/script>/, () => `<script type="module">\n${code}\nconst w = ${json};\nplay(document.getElementById('stage'), w, { home: SITE, local: true, badge: true, note: 'Counted from local git history, merges left out.' });\n</script>`);
 }
 
 /** Says which commits by AI tools are not in the year, and what to do when they should be. */

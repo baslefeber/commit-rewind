@@ -115,7 +115,7 @@ export async function fetchCommits(user, year, onProgress = () => {}, own = true
   const theirs = (list, first) => {
     const mine = sortOut(list, user, false, known).filter((x) => !x.by);
     // For a name it does not know, GitHub may drop the author filter and answer with commits of strangers.
-    if (first && list.length && !mine.length) throw new Error(UNKNOWN);
+    if (first && list.length && !mine.length) throw fail(UNKNOWN, { status: 404 });
     return slim(mine);
   };
   const got = await searchAll(`author:${user}+${when}`, theirs, 12, (g) => onProgress(g.fetched, g.total_count));
@@ -154,9 +154,14 @@ export async function fetchCommits(user, year, onProgress = () => {}, own = true
   commits.forEach((c) => (count[c.repo] = (count[c.repo] || 0) + 1));
   const remember = (r) => (repoInfo[r.full_name] = { language: r.language, created: r.fork || !r.created_at ? null : clock(r.created_at) });
   // Languages and start dates are extras. The year still works without them.
-  try { const list = await ask(`/users/${user}/repos?per_page=100&sort=pushed`, extra); list.forEach(remember); mineToo = list.filter((r) => !r.fork && r.pushed_at >= `${year}-01-01`).map((r) => r.full_name); } catch {}
-  const missing = Object.keys(count).filter((r) => !repoInfo[r]).sort((a, b) => count[b] - count[a]).slice(0, 8);
+  // GitHub answers these 60 times an hour, so they are kept for ten minutes too. Else a few reloads would change the languages and the type.
+  const extrasKey = `repos:${user}:${year}:${own}`, before = keptPages(extrasKey);
+  if (before) { Object.assign(repoInfo, before.repoInfo); mineToo = before.mineToo; } else try { const list = await ask(`/users/${user}/repos?per_page=100&sort=pushed`, extra); list.forEach(remember); mineToo = list.filter((r) => !r.fork && r.pushed_at >= `${year}-01-01`).map((r) => r.full_name); } catch {}
+  const missing = before ? [] : Object.keys(count).filter((r) => !repoInfo[r]).sort((a, b) => count[b] - count[a]).slice(0, 8);
   await Promise.all(missing.map((r) => ask(`/repos/${r}`, extra).then(remember).catch(() => {})));
+  const anyInfo = Object.keys(count).some((r) => repoInfo[r]);
+  if (!before && mineToo && anyInfo) keepPages(extrasKey, { repoInfo, mineToo });
+  const bare = commits.length > 0 && !mineToo && !anyInfo && 'GitHub did not give the languages and start dates of your public projects, so slides about those can be missing and your type can be off. Reload this page in an hour.';
   // A repo someone else started is not this person's new repo.
   for (const [r, info] of Object.entries(repoInfo)) if (r.split('/')[0].toLowerCase() !== user.toLowerCase()) info.created = null;
   return {
@@ -164,7 +169,7 @@ export async function fetchCommits(user, year, onProgress = () => {}, own = true
     ...(lost ? { sampled: 'some', note: 'GitHub did not finish searching, so there may be more commits than these.' }
       : typed.length && about ? { sampled: 'tools', ...((got.stopped || more.stopped) && { note: 'GitHub stopped answering halfway. Reload this page in a minute to count the rest too.' }) }
         : got.stopped ? { sampled: 'latest', note: `GitHub stopped answering, so this counts the latest ${commits.length.toLocaleString('en-US')} commits.` }
-          : unsure && { note: unsure }),
+          : (unsure || bare) && { note: [unsure, bare].filter(Boolean).join(' ') }),
   };
 }
 

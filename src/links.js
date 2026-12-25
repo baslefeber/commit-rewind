@@ -21,5 +21,14 @@ export const openedFromLink = (linked, user, state) => !!linked && !state?.mine 
 /** The username form. It keeps the year of the story you just watched. */
 export const formUrl = (path, year, now) => (year === defaultYear(now) ? path : `${path}?year=${year}`);
 
+/** The same for whoever comes from a friend or the demo. They were told that no login is needed, so the username comes first there. */
+export const nameFirstUrl = (path, year, now) => { const url = formUrl(path, year, now); return `${url}${url.includes('?') ? '&' : '?'}public`; };
+
+/** A line for people who opened the site inside another app, or nothing. In such an app on Android a picture cannot be shared or saved. */
+export function inAppHint(agent, canShare) {
+  if (!/; wv\)|Instagram|LinkedInApp|FBAN|FBAV/.test(agent)) return '';
+  return `${/Android/.test(agent) && !canShare ? 'To save your card later, open this page in your normal browser first.' : 'Signing in works best in your normal browser.'} Look for it in the menu of this app.`;
+}
+
 /** What to run for private repos. In the first months of a year it always names the year, so it cannot be the wrong one. */
 export const localCommand = (year, now) => `npx github:baslefeber/commit-rewind ~/code${year === defaultYear(now) && year === now.getFullYear() ? '' : ` --year ${year}`}`;

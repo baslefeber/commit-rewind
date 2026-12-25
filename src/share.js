@@ -65,7 +65,7 @@ const ICON = {
 
 /**
  * Fills row with the buttons. A phone gets one big Share, because its share sheet hands the image to any app. Elsewhere there is a button per site.
- * byName is for typeLink, picker holds the card that is chosen, say shows a line under the buttons and clears it when it gets nothing.
+ * byName is for typeLink, picker holds the card that is chosen, say shows a line under the buttons, with a link when it gets one, and clears it when it gets nothing.
  */
 export function shareRow(row, byName, say, friend, picker) {
   const phone = matchMedia('(pointer: coarse)').matches;
@@ -90,7 +90,7 @@ export function shareRow(row, byName, say, friend, picker) {
   // A download on an iPhone ends up in the Files app, and inside another app it may do nothing. Pressing and holding the picture works everywhere.
   const hold = (blob) => {
     const src = URL.createObjectURL(blob), sheet = row.parentElement.querySelector('.sheet');
-    const close = openSheet(sheet, 'Save your card', `<h2>Press and hold the card</h2><p class="small">Then save it to your photos. <a href="${src}" download="rewind-${picker.w.year}.png">Download it instead</a></p><img src="${src}" alt="Your card, ${picker.card()}"><button type="button" class="btn" id="cancel">Close</button>`);
+    const close = openSheet(sheet, 'Save your card', `<h2>Press and hold the card</h2><p class="small">Then save it to your photos. <a href="${src}" download="rewind-${picker.w.year}.png">Download it instead</a>${navigator.share ? '' : '. Nothing happens? Open this page in your normal browser.'}</p><img src="${src}" alt="Your card, ${picker.card()}"><button type="button" class="btn" id="cancel">Close</button>`);
     sheet.querySelector('#cancel').onclick = () => { close(); setTimeout(() => URL.revokeObjectURL(src), 10000); say(nextStep('held', friend)); };
   };
   // Some browsers never answer when they do not allow it, so there is an end to the waiting.
@@ -115,7 +115,7 @@ export function shareRow(row, byName, say, friend, picker) {
     const url = { x: `https://x.com/intent/post?text=${encodeURIComponent(picker.text())}&url=${page}`, linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${page}` }[to];
     const copied = await copyImage(image);
     if (!copied) save(image);
-    say(nextStep(!copied ? 'attach' : url ? 'copied' : 'taken', friend));
+    say(nextStep(!copied ? 'attach' : url ? 'copied' : 'taken', friend), url && { url, text: to === 'x' ? 'Open X' : 'Open LinkedIn' }); // the link is for a browser that stops the new tab
     if (url) setTimeout(() => open(url, '_blank', 'noopener'), 600); // long enough to read the line above, short enough for the browser to allow it
   };
 }

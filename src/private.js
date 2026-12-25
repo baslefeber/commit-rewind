@@ -15,7 +15,7 @@ const store = { get: () => { try { const v = JSON.parse(sessionStorage.getItem(K
 export async function signIn(config, year) {
   const state = random(), verifier = random();
   const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  store.set({ state, verifier, year });
+  try { store.set({ state, verifier, year }); } catch { throw new Error('Your browser blocks storage for this site, and the sign-in needs it. Allow it, or type your username for your public commits.'); }
   location.assign(`https://github.com/login/oauth/authorize?${new URLSearchParams({ client_id: config.clientId, state, code_challenge: challenge, code_challenge_method: 'S256', redirect_uri: location.origin + location.pathname })}`);
 }
 
@@ -30,7 +30,10 @@ export async function finishSignIn(config, params = new URLSearchParams(location
   if (params.has('code') && params.has('state')) {
     if (!saved.state || params.get('state') !== saved.state) { store.clear(); throw new Error('That sign-in was not started in this tab. Try again.'); }
     const body = JSON.stringify({ code: params.get('code'), verifier: saved.verifier });
-    const data = await ask(config.exchange, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch((e) => { if (e.status) return null; store.clear(); throw e; });
+    const data = await ask(config.exchange, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch((e) => {
+      if (e.status === 400 || e.status === 401) return null; // the code is refused, anything else is about our own function and not about GitHub
+      store.clear(); throw new Error(e.status ? 'Our sign-in is not working right now. Type your username for your public commits, or try again later.' : 'Our sign-in did not answer. Try again, or type your username for your public commits.');
+    });
     if (!data?.token) { store.clear(); throw new Error('GitHub did not accept the sign-in. Try again.'); }
     store.set({ token: data.token, year: saved.year });
     return { token: data.token, year: saved.year };

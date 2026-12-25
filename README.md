@@ -125,10 +125,10 @@ No build step and no dependencies.
 ```sh
 npm start       # http://localhost:8080
 npm test
-npm run pages   # after a change to the builder types, add -- --images for the link previews
+npm run pages   # after every change in src, add -- --images for the link previews when the builder types changed
 npm run pictures   # og.png and screenshot.png again, needs Playwright
 ```
 
-To host your own copy, change `SITE`, `REPO` and `AUTHOR` in `src/share.js`, the command in `src/links.js`, and the links in `src/app.js` and `index.html`. Then run `npm run pages -- --images`, which needs Playwright. A new file in `src` also needs a line in `index.html`.
+To host your own copy, change `SITE`, `REPO` and `AUTHOR` in `src/share.js`, the command in `src/links.js`, and the links in `src/app.js` and `index.html`. Then run `npm run pages -- --images`, which needs Playwright. `npm run pages` also puts the version of `src` in `index.html`, so a browser never mixes files from two releases.
 
 MIT licensed. Not connected to GitHub, OpenAI or Anthropic.

@@ -76,3 +76,18 @@ test('GitHub tripping is worth another try, a refusal is not', async () => {
   let n = 0; globalThis.fetch = async () => json({}, ++n < 3 ? 502 : 200); await ask('/x', { tries: 3 }); assert.equal(n, 3); assert.deepEqual(waited.filter((ms) => ms < 15000), [1000, 3000]);
   n = 0; globalThis.fetch = async () => json({}, (n++, 404)); await assert.rejects(ask('/x', { token: 't', tries: 3 })); assert.equal(n, 1);
 });
+test('reloads do not use up the 60 questions an hour, and when those are gone the person hears it', async () => {
+  let room = 3, asked = 0;
+  const items = [dated('a', '2026-05-01T10:00:00-04:00'), dated('b', '2026-05-02T10:00:00-04:00', { repository: { full_name: 'other/lib' } })];
+  globalThis.fetch = async (u) => {
+    if (u.includes('/search/')) return json({ total_count: 2, items });
+    asked++; if (room-- <= 0) return json({ message: 'API rate limit exceeded' }, 403, { 'x-ratelimit-remaining': '0' });
+    return json(u.includes('/users/') ? [{ full_name: 'Robin/app', language: 'Go', created_at: '2026-04-01T10:00:00Z', pushed_at: '2026-05-01T10:00:00Z' }] : { full_name: 'other/lib', language: 'Rust', created_at: '2020-01-01T10:00:00Z' });
+  };
+  const first = await fetchCommits('robin', 2026), again = await fetchCommits('robin', 2026);
+  assert.equal(asked, 2); assert.deepEqual(again, first); assert.equal(first.note, undefined); assert.equal(first.repoInfo['other/lib'].created, null);
+  delete mem['commit-rewind-pages']; room = 0;
+  const bare = await fetchCommits('robin', 2026);
+  assert.equal(bare.commits.length, 2); assert.match(bare.note, /did not give the languages and start dates.* in an hour/);
+  room = 9; assert.equal((await fetchCommits('robin', 2026)).note, undefined); // an answer that did not come is not kept
+});

@@ -50,9 +50,12 @@ function slides(w, opts) {
       <svg id="waves" aria-hidden="true" class="fade" viewBox="0 520 400 340" preserveAspectRatio="none">${range(7).map((i) => { const y = 600 + i * 42; return `<path d="M-20 ${y}Q60 ${y - 80} 140 ${y}T300 ${y}T460 ${y}V900H-20Z" fill="${[C.mag, C.lime, C.blue, C.lime, C.red, C.lime, C.ink][i]}"><animateTransform attributeName="transform" type="translate" values="0 0;${i % 2 ? -60 : 20} ${i * 4};0 0" dur="${calm ? 0 : 5 + i * 0.6}s" repeatCount="indefinite"/></path>`; }).join('')}</svg>`,
     frame: (t, el) => { const k = calm ? 1 : Math.min(1, t / 1.9); $('.num', el).textContent = count(Math.round(w.total * (1 - (1 - k) ** 4))); } });
 
-  if (w.languages.length > 1) { // with one there is nothing to compare
-    const [first, next] = w.languages, share = percent(first.commits, w.counted), rest = w.languages.slice(3);
-    const bands = rest.length > 1 ? [...w.languages.slice(0, 3), { name: `${rest.length} more`, commits: rest.reduce((n, x) => n + x.commits, 0) }] : w.languages;
+  // With one language there is nothing to compare. What has none, like notes, gets its own band, and when that is the biggest part this slide would not be true.
+  const plain = w.counted - w.languages.reduce((n, x) => n + x.commits, 0);
+  if (w.languages.length > 1 && w.languages[0].commits >= plain) {
+    const none = percent(plain, w.counted) ? [{ name: w.byTopic ? 'No topic' : 'No language known', commits: plain }] : [], room = 4 - none.length;
+    const [first, next] = w.languages, share = percent(first.commits, w.counted), rest = w.languages.slice(room - 1);
+    const bands = [...(rest.length > 1 ? [...w.languages.slice(0, room - 1), { name: `${rest.length} more`, commits: rest.reduce((n, x) => n + x.commits, 0) }] : w.languages), ...none];
     const line = first.commits === next.commits ? `${first.name} and ${next.name}, side by side.` : `${share >= 80 ? 'Almost all of it was' : share > 50 ? 'Most of it was' : 'The biggest part was'} ${first.name}.`;
     list.push({ bg: C.mag, seconds: 6, mood: 2,
       html: `${up(0, 'h1', esc(line), `font-size:calc(var(--u)*${fitted(line, 15)})`)}<div class="bands">${bands.map((x, i) => `<div class="up" style="--d:${0.4 + i * 0.25}s;--c:${[C.lime, C.yel, C.blue, C.ink][i]};--t:${i > 1 ? '#fff' : C.ink};flex-grow:${x.commits}"><b class="cut">${i || first.commits === next.commits ? esc(x.name) : ''}</b><b>${percent(x.commits, w.counted) || '&lt;1'}%</b></div>`).join('')}</div>` });
@@ -92,13 +95,17 @@ function slides(w, opts) {
         const box = $('#opts', el), q = $('#qh', el);
         q.textContent = ask; let done = false;
         $$('button', box).forEach((b) => b.classList.remove('yes', 'no'));
-        box.onclick = (e) => {
-          const b = e.target.closest('button'); if (!b || done) return; done = true;
-          const right = b.dataset.i === '0';
+        const answer = (b) => { // without b nobody guessed
+          if (done) return;
+          done = true;
+          const right = b?.dataset.i === '0';
           $$('button', box).forEach((x) => x.classList.add(x.dataset.i === '0' ? 'yes' : 'no'));
-          q.textContent = right ? you('You know yourself.', 'You know them well.') : b.dataset.i === '1' && second.commits / top.commits > 0.9 ? 'So close. Really, really close.' : 'Good guess, but no.';
-          blip(right); next(2.2);
+          q.textContent = !b ? `It was ${clip(top.name)}.` : right ? you('You know yourself.', 'You know them well.') : b.dataset.i === '1' && second.commits / top.commits > 0.9 ? 'So close. Really, really close.' : 'Good guess, but no.';
+          if (b) blip(right);
+          next(2.2);
         };
+        box.onclick = (e) => { const b = e.target.closest('button'); if (b) answer(b); };
+        box.giveUp = () => answer();
       } });
   }
 
@@ -165,9 +172,10 @@ function slides(w, opts) {
       const lines = { all: opts.note, open: 'These cards only count your public projects.', choose: 'Your cards now show what you chose.' };
       const picker = cardPicker(el, { open: opts.open, choose: opts.chosen?.() }[opts.shown] || w, opts.friend), hide = $('#hide', el);
       let note = lines[opts.shown || 'all'];
-      const say = (m) => {
+      const say = (m, link) => {
         const line = $('.count', el), names = opts.hide && picker.names(), warning = names && (names.project ? `This card shows the private name “${clip(names.project)}”.` : names.said ? `“${names.word}” is only in your private commits.` : `“${names.word}” may come from a private name.`);
-        line.textContent = m || warning || note; line.classList.toggle('warn', !m && !!warning); hide.hidden = !warning; hide.textContent = names?.said ? 'Hide the word' : 'Hide the name';
+        line.textContent = m || warning || note; if (link) line.append(' ', Object.assign(document.createElement('a'), { href: link.url, target: '_blank', rel: 'noopener', textContent: link.text }));
+        line.classList.toggle('warn', !m && !!warning); hide.hidden = !warning; hide.textContent = names?.said ? 'Hide the word' : 'Hide the name';
       };
       shareRow(row, opts.byName, say, opts.friend, picker); say(''); opts.end?.();
       if (opts.choose) {
@@ -221,7 +229,7 @@ export function play(stage, w, opts) {
   const els = $$('section', stage), bars = $$('#bars b', stage), head = $('#top', stage), mute = $('#mute', stage);
   const pause = $('#pause', stage), again = $('#again', stage), turn = $('#turn', stage);
   // held: a finger is down. stopped: somebody pressed pause, so nothing moves on by itself any more. still: the picture stands still.
-  let cur = -1, t = 0, last = 0, held = false, stopped = false, still = false, until = 0, down = 0, startX = 0, holdTimer = 0, quiet = 0; // quiet: until when taps on buttons do not count
+  let cur = -1, t = 0, last = 0, held = false, stopped = false, still = false, until = 0, down = 0, startX = 0, holdTimer = 0, quiet = 0, missed = 0; // quiet: until when taps on buttons do not count. missed: taps next to the answers
   head.style.visibility = 'hidden'; turn.hidden = true;
 
   const freeze = (on) => { still = on; stage.classList.toggle('paused', on || held); $$('svg', els[cur + 1]).forEach((x) => (on || held ? x.pauseAnimations?.() : x.unpauseAnimations?.())); };
@@ -230,7 +238,7 @@ export function play(stage, w, opts) {
 
   function go(i) {
     freeze(false);
-    cur = Math.max(0, Math.min(n - 1, i)); t = until = 0;
+    cur = Math.max(0, Math.min(n - 1, i)); t = until = missed = 0;
     els.forEach((el, j) => el.classList.toggle('on', j === cur + 1));
     bars.forEach((b, j) => (b.style.transform = `scaleX(${j < cur ? 1 : 0})`));
     const s = all[cur], el = els[cur + 1];
@@ -265,6 +273,7 @@ export function play(stage, w, opts) {
     const box = stage.getBoundingClientRect(), dx = e.clientX - startX, swiped = Math.abs(dx) > 40;
     if (!was || (long && !swiped) || e.target.closest('button,a,.cards,.sheet')) return;
     if (swiped ? dx > 0 : e.clientX - box.left < box.width * 0.32) turnTo(cur - 1);
+    else if (all[cur].quiz && !until && missed++) $('#opts', stage).giveUp(); // no idea, so here is the answer, and the next tap goes on
     else if (all[cur].quiz && !until) $('#opts', stage).animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-9px)' }, { transform: 'translateX(9px)' }, { transform: 'none' }], 260);
     else if (cur < n - 1) turnTo(cur + 1);
   };

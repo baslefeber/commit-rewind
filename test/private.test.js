@@ -154,3 +154,11 @@ test('what a reopened tab brings back gets too old', () => {
 test('only a start in this tab signs in without a tap', () => {
   assert.ok(!startedHere()); startAgain(); assert.ok(startedHere());
 });
+test('a sign-in that fails says whose fault it is', async () => {
+  const says = async (answer) => { await signIn(config, 2026); globalThis.fetch = answer; return (await finishSignIn(config, new URLSearchParams({ code: 'c', state: gone.searchParams.get('state') })).catch((e) => e)).message; };
+  for (const s of [400, 401]) assert.match(await says(async () => json({}, s)), /GitHub did not accept/);
+  for (const s of [402, 403, 429, 500, 503]) assert.match(await says(async () => json({}, s)), /Our sign-in is not working/);
+  assert.match(await says(async () => { throw new TypeError('Failed to fetch'); }), /Our sign-in did not answer/);
+  const { setItem } = sessionStorage; sessionStorage.setItem = () => { throw new Error('denied'); };
+  try { await assert.rejects(signIn(config, 2026), /blocks storage/); } finally { sessionStorage.setItem = setItem; }
+});
