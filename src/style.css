@@ -122,13 +122,18 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .tarot .back{transform:rotateY(180deg)}
 @keyframes flip{from{transform:rotateY(180deg) scale(.86)}to{transform:rotateY(360deg)}}
 /* share */
-.share{background:var(--paper);color:var(--ink);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;flex:1;min-height:0}
-.share .hero{flex:1;min-height:0;position:relative;background:var(--mag)}
-.share .hero svg{position:absolute;inset:0;width:100%;height:100%}
-.share .in{padding:calc(var(--u)*4.5);display:grid;grid-template-columns:1.4fr 1fr;gap:calc(var(--u)*3.4) 10px}
-.share small{display:block;font-size:13px;font-weight:650;opacity:.7;margin-bottom:3px}
-.share b{display:block;white-space:nowrap;font-weight:900;font-size:calc(var(--u)*4.3);line-height:1.17;letter-spacing:-.02em}
-.share .n b{font-size:calc(var(--u)*9.4);line-height:.95;letter-spacing:-.04em}
+.cards{flex:1;min-height:0;padding:2px 0;margin:0 calc(var(--u)*-6);display:flex;gap:14px;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x;align-items:center;outline:0}
+.cards::-webkit-scrollbar{display:none}
+.cards::before,.cards::after{content:"";flex:0 0 40%}
+.cards button{flex:none;height:100%;aspect-ratio:9/16;scroll-snap-align:center;border:0;padding:0;border-radius:22px;overflow:hidden;background:#ffffff1c;cursor:pointer;transform:scale(.88);opacity:.55;transition:transform .25s,opacity .25s}
+.cards button[aria-pressed=true]{transform:none;opacity:1;box-shadow:0 0 0 1.5px #ffffff45}
+.cards canvas{width:100%;height:100%;display:block}
+.cards:focus-visible button[aria-pressed=true]{box-shadow:0 0 0 3px var(--pink)}
+.colors{display:flex;justify-content:center;margin-top:8px}
+.colors button{width:44px;height:40px;border:0;padding:0;background:none;display:grid;place-items:center;cursor:pointer}
+.colors button::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #ffffff80}
+.colors button[aria-pressed=true]::before{box-shadow:0 0 0 3px var(--ink),0 0 0 6px #fff}
+.colors button:focus-visible{outline:3px solid var(--pink);border-radius:12px}
 .act{display:flex;gap:10px;margin-top:12px}
 .act .btn{flex:1;min-height:48px;padding:0 12px;font-size:16px}
 a.btn{display:grid;place-items:center;text-decoration:none}

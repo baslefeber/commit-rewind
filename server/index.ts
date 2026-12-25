@@ -1,8 +1,9 @@
 // Swaps a GitHub sign-in code for a token. GitHub wants a secret for that step, and a secret cannot live in a web page.
 // Nothing is stored or logged. Runs on Supabase Edge Functions or anything else with Deno.
-const SITE = Deno.env.get("SITE_ORIGIN") ?? "";
+// The first two are public. Running your own copy? Put your own values in.
+const CLIENT_ID = "Iv23liQsbF6bayCenbcX", SITE = "https://baslefeber.github.io";
 
-export async function handle(req: Request, env = { id: Deno.env.get("GITHUB_CLIENT_ID") ?? "", secret: Deno.env.get("GITHUB_CLIENT_SECRET") ?? "", site: SITE }): Promise<Response> {
+export async function handle(req: Request, env = { id: CLIENT_ID, secret: Deno.env.get("COMMIT_REWIND_GITHUB_SECRET") ?? "", site: SITE }): Promise<Response> {
   const headers = { "Access-Control-Allow-Origin": env.site, "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST", "Cache-Control": "no-store", "Content-Type": "application/json", Vary: "Origin" };
   const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
@@ -19,4 +20,4 @@ export async function handle(req: Request, env = { id: Deno.env.get("GITHUB_CLIE
   return data.access_token ? reply(200, { token: data.access_token }) : reply(401, { error: "refused" });
 }
 
-if (import.meta.main) Deno.serve((req) => handle(req));
+Deno.serve((req) => handle(req));

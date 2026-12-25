@@ -63,7 +63,7 @@ test('no repos picked yet gives null', async () => {
   assert.equal(await fetchPrivate('t', 2026), null);
 });
 test('the server only answers the site and never returns the refresh token', async () => {
-  const src = readFileSync(new URL('../server/index.ts', import.meta.url), 'utf8').replace(/: Request|: Promise<Response>|: number|: unknown/g, '').replace(/^if \(import.meta.*$/m, '');
+  const src = readFileSync(new URL('../server/index.ts', import.meta.url), 'utf8').replace(/: Request|: Promise<Response>|: number|: unknown/g, '').replace(/^Deno\.serve.*$/m, '');
   globalThis.Deno = { env: { get: () => '' } };
   const { handle } = await import(`data:text/javascript,${encodeURIComponent(src)}`), env = { id: 'i', secret: 's', site: 'https://site.test' };
   const ask = (origin, body) => handle(new Request('https://fn.test', { method: 'POST', headers: { origin }, body: JSON.stringify(body) }), env);

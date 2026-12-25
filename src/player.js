@@ -1,7 +1,8 @@
 // Builds the slides from the stats and plays them as tap-through stories.
 import { C, covers, esc, range } from './art.js';
 import { blip, boot, isMuted, resume, setMood, setMuted, suspend } from './music.js';
-import { AUTHOR, REPO, fmt, hourLabel, shareRow, summary, totalText } from './share.js';
+import { cardPicker, tarot } from './cards.js';
+import { AUTHOR, REPO, fmt, hourLabel, shareRow, totalText } from './share.js';
 
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const LONG = 'January February March April May June July August September October November December'.split(' ');
@@ -119,13 +120,11 @@ function slides(w, opts) {
   list.push({ bg: '#1c0650', seconds: 10, mood: 1,
     html: `<svg class="art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">${range(70).map((i) => `<circle cx="${i * 137.5 % 400}" cy="${i * 211.3 % 860}" r="${1 + i % 3}" fill="${[C.paper, C.pink, C.lime][i % 3]}"/>`).join('')}</svg>${up(0, 'h2', `${you('Your', 'Their')} ${w.year} builder type`, 'text-align:center')}<div style="height:16px"></div><div class="persp"><div class="tarot">${tarot(w.type)}</div></div><div style="height:16px"></div>${up(2.4, 'p', esc(you(w.type.line, w.type.about)), 'text-align:center')}` });
 
-  const s = summary(w);
   list.push({ bg: C.ink, seconds: 0, mood: 2,
-    html: `<div class="share pop"><div class="hero"><svg viewBox="0 0 360 230" preserveAspectRatio="xMidYMax slice">${range(9).map((i) => `<ellipse cx="180" cy="230" rx="${330 - i * 32}" ry="${250 - i * 26}" fill="${[C.mag, C.red, C.yel, C.lime, C.mint, C.blue, C.pink, C.mag, C.ink][i]}"/>`).join('')}<text x="180" y="214" text-anchor="middle" fill="#fff" font-size="76" font-weight="900" letter-spacing="-4" stroke="${C.ink}" stroke-width="14" paint-order="stroke" stroke-linejoin="round">${w.year}</text></svg></div>
-      <div class="in"><div><small>Top projects</small>${s.projects.map((p) => `<b class="cut" style="padding:0">${esc(p)}</b>`).join('')}</div><div>${s.right.rows.length ? `<small>${s.right.label}</small>${s.right.rows.slice(0, 5).map((p) => `<b class="cut" style="padding:0">${esc(p)}</b>`).join('')}` : ''}</div>${s.facts.map(([k, v], i) => `<div class="${i < 2 ? 'n' : ''}"><small>${k}</small><b class="cut" style="padding:0">${esc(v)}</b></div>`).join('')}</div></div>
+    html: `<div class="cards"></div><div class="colors" role="group" aria-label="Card colour"></div>
       <div class="sharerow"></div><p class="count" role="status">${esc(opts.note)}</p><div class="act" style="margin-top:8px">${endButtons(opts)}</div>
       <div class="credit"><a href="${AUTHOR.url}" target="_blank" rel="noopener">Made by ${AUTHOR.name}</a><a href="${REPO}" target="_blank" rel="noopener">Star it on GitHub</a></div>`,
-    enter: (el) => { const row = $('.sharerow', el); if (!row.children.length) shareRow(row, w, opts.link, (m) => ($('.count', el).textContent = m), opts.friend); } });
+    enter: (el) => { const row = $('.sharerow', el); if (!row.children.length) shareRow(row, w, opts.link, (m) => ($('.count', el).textContent = m), opts.friend, cardPicker(el, w, opts.friend)); } });
   return list;
 }
 
@@ -143,12 +142,6 @@ function sunset() {
     ${range(8).map((i) => { const h = 104 - i * 9, x = 205 - h; return `<rect x="${x}" y="${568 + i * 17}" width="${h * 2}" height="${8 - i * 0.6}" rx="4" fill="#ffe2a0" opacity="${0.95 - i * 0.09}"><animate attributeName="x" values="${x};${x + (i % 2 ? 9 : -9)};${x}" dur="${calm ? 0 : 3 + i * 0.3}s" repeatCount="indefinite"/></rect>`; }).join('')}</svg>`;
 }
 
-function tarot(type) {
-  const spoke = (i, r) => `${132 + r * Math.cos(i)} ${150 + r * Math.sin(i)}`;
-  return `<div><svg viewBox="0 0 264 400"><rect width="264" height="400" fill="${C.paper}"/><clipPath id="cp"><rect x="12" y="12" width="240" height="376" rx="18"/></clipPath><g clip-path="url(#cp)"><rect width="264" height="400" fill="${C.red}"/>${range(15).map((i) => `<path d="M132 150L${spoke(i * 0.4189, 400)}L${spoke(i * 0.4189 + 0.2, 400)}Z" fill="${C.yel}"/>`).join('')}${range(15).map((i) => `<circle cx="${132 + 98 * Math.cos(i * 0.4189 - 0.1)}" cy="${150 + 98 * Math.sin(i * 0.4189 - 0.1)}" r="7" fill="${[C.blue, C.mag, C.ink][i % 3]}"/>`).join('')}
-    <rect x="123" y="170" width="18" height="150" fill="#e9b98a"/><rect x="132" y="170" width="9" height="150" fill="#c78f5c"/><path d="M132 62Q180 118 168 156A36 36 0 0 1 96 156Q92 128 112 108Q116 124 124 122Q116 90 132 62Z" fill="${C.mag}"/><path d="M134 110Q156 140 148 160A17 17 0 0 1 115 160Q114 144 134 110Z" fill="${C.lime}"/><ellipse cx="132" cy="172" rx="13" ry="17" fill="${C.ink}"/><rect y="302" width="264" height="98" fill="${C.ink}"/></g><text x="132" y="342" text-anchor="middle" fill="#fff" font-size="28" font-weight="900" letter-spacing="-1">${esc(type.name)}</text><text x="132" y="366" text-anchor="middle" fill="${C.lime}" font-size="14" font-weight="700">${esc(type.fact)}</text></svg></div>
-    <div class="back"><svg viewBox="0 0 264 400" preserveAspectRatio="none">${range(10).map((i) => i ? `<rect x="${i * 13 - 1}" y="${i * 19 - 7}" width="${266 - i * 26}" height="${414 - i * 38}" rx="18" fill="${i % 2 ? C.lime : C.mag}"/>` : `<rect width="264" height="400" fill="${C.mag}"/>`).join('')}</svg></div>`;
-}
 
 const speaker = () => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" fill="currentColor" stroke-linejoin="round"/>${isMuted() ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M16 9q2.5 3 0 6M19 6.5q4.5 5.5 0 11"/>'}</svg>`;
 
@@ -185,10 +178,10 @@ export function play(stage, w, opts) {
     requestAnimationFrame(frame);
   }
   const release = () => { clearTimeout(holdTimer); held = false; stage.classList.remove('paused'); };
-  stage.onpointerdown = (e) => { if (cur < 0 || e.target.closest('button,a')) return; down = 1; startX = e.clientX; holdTimer = setTimeout(() => { held = true; stage.classList.add('paused'); }, 180); };
+  stage.onpointerdown = (e) => { if (cur < 0 || e.target.closest('button,a,.cards')) return; down = 1; startX = e.clientX; holdTimer = setTimeout(() => { held = true; stage.classList.add('paused'); }, 180); };
   stage.onpointerup = (e) => {
     const was = down, long = held; down = 0; release();
-    if (!was || long || e.target.closest('button,a')) return;
+    if (!was || long || e.target.closest('button,a,.cards')) return;
     const box = stage.getBoundingClientRect(), dx = e.clientX - startX;
     if (Math.abs(dx) > 40 ? dx > 0 : e.clientX - box.left < box.width * 0.32) go(cur - 1);
     else if (all[cur].quiz) $('#opts', stage).animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-9px)' }, { transform: 'translateX(9px)' }, { transform: 'none' }], 260);

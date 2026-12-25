@@ -71,7 +71,7 @@ async function readRepo(dir, year, emails) {
 /** Folds the ES modules into one inline script, since a page opened from disk may not import files. */
 function page(w) {
   const read = (f) => readFileSync(join(root, 'src', f), 'utf8');
-  const code = ['art.js', 'music.js', 'share.js', 'player.js'].map(read).join('\n').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+  const code = ['art.js', 'types.js', 'music.js', 'share.js', 'cards.js', 'player.js'].map(read).join('\n').replace(/^import .*$/gm, '').replace(/^export /gm, '');
   const json = JSON.stringify(w).replace(/</g, '\\u003c');
   return readFileSync(join(root, 'index.html'), 'utf8')
     .replace('<link rel="stylesheet" href="src/style.css">', () => `<style>\n${read('style.css')}</style>`)

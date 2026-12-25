@@ -87,7 +87,7 @@ The page from the command line has your project names and counts in it, but no c
 ## Turning on the sign-in
 
 1. Register a [GitHub App](https://github.com/settings/apps/new). Repository permission: Contents, read-only. No webhook. Use the address of the site as both callback URL and setup URL, and tick "Redirect on update". Let any account install it.
-2. Run `server/index.ts` on Supabase Edge Functions or anything else with Deno, with `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `SITE_ORIGIN` (like `https://you.github.io`, no slash at the end). It has to be open to requests without a login.
+2. Run `server/index.ts` on Supabase Edge Functions or anything else with Deno, with your client ID and site address (like `https://you.github.io`, no slash at the end) at the top of the file, and the client secret in `COMMIT_REWIND_GITHUB_SECRET`. It has to be open to requests without a login.
 3. Fill in `src/config.js`. All three values are public. While one is empty, the website shows the command instead.
 
 ## Working on it
