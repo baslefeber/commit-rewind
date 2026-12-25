@@ -26,7 +26,7 @@ ChatGPT and Claude don't let other sites read your chats, so there is no real co
 
 ## Private repos
 
-On the first screen, tap "Sign in with GitHub". You pick the repos it may read, and it can never change them. Then you choose which project names to show. On the last slide you can still switch the share cards to your public commits only.
+On the first screen, tap "Sign in with GitHub". You pick the repos it may read, and it can never change them. Your year starts right away, with your real project names. Only you see it. On the last slide, before you share, you can switch the cards to your public projects only, leave projects out, rename them or hide private names.
 
 Rather not sign in? You can also run it on your own computer, so nothing leaves it.
 
@@ -74,7 +74,7 @@ If you sign in for private repos:
 - It can read the repos you pick and can't change anything. The page asks GitHub for your commits, not for your files.
 - One small function swaps GitHub's sign-in code for a token, because GitHub wants a secret for that step. It stores and logs nothing. The code is in `server/index.ts`.
 - The token stays in your browser tab and is dropped as soon as your commits are in.
-- Before the story starts you see your projects. Private names are hidden until you show them, and you can rename a project or leave it out. Parts of a hidden name can't turn up as your most used word either.
+- The cards show your real project names, private ones too, until you change that on the last slide. Look at the card before you share it.
 - The link you share is the plain site address. Only the image and the text of your post hold your numbers, with the names you chose.
 
 The page from the command line has your project names and counts in it, but no commit messages apart from your most used word. Check the names before you share it, and use `--hide-names`, `hide` or `name` for anything private.

@@ -21,6 +21,8 @@ export const installUrl = (config) => `https://github.com/apps/${config.slug}/in
 export async function finishSignIn(config, params = new URLSearchParams(location.search)) {
   const saved = store.get();
   if (params.has('error')) { store.clear(); throw new Error('You stopped the sign-in, so nothing was read.'); }
+  // Going back in the browser can bring an old code along. The token we already have still works, so that code is ignored.
+  if (saved.token && (saved.picking || params.has('code') || params.has('setup_action'))) return { token: saved.token, year: saved.year, ...(saved.picking && { picking: true }) };
   if (params.has('code') && params.has('state')) {
     if (!saved.state || params.get('state') !== saved.state) { store.clear(); throw new Error('That sign-in was not started in this tab. Try again.'); }
     const res = await fetch(config.exchange, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: params.get('code'), verifier: saved.verifier }) });
@@ -29,8 +31,18 @@ export async function finishSignIn(config, params = new URLSearchParams(location
     store.set({ token: data.token, year: saved.year });
     return { token: data.token, year: saved.year };
   }
-  // Back from picking repos on GitHub.
-  return params.has('setup_action') && saved.token ? { token: saved.token, year: saved.year } : null;
+  return null;
+}
+
+/** Remembers that somebody is off to GitHub to pick repos, so any way back to this page carries on from there. */
+export const startPicking = () => store.set({ ...store.get(), picking: true });
+export const isPicking = () => { const s = store.get(); return !!(s.token && s.picking); };
+
+/** Whether GitHub has repos for us by now. A hiccup counts as not yet, an expired sign-in does not. */
+export async function hasRepos(token) {
+  const res = await fetch(`${API}/user/installations?per_page=1`, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` } }).catch(() => null);
+  if (res?.status === 401) throw new Error('Your sign-in expired. Sign in again.');
+  return !!res?.ok && (await res.json()).installations?.length > 0;
 }
 
 export const signOut = () => store.clear();

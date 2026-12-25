@@ -164,7 +164,7 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .opts button span,.five div,#race u{min-width:0}
 #race u{max-width:72%}
 /* public or private, and the list of projects */
-.pickone{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:99px;background:#ffffff1c}
+.pickone{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:99px;background:#ffffff1c}
 .pickone button{min-height:46px;border:0;border-radius:99px;background:none;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
 .pickone [aria-pressed=true]{background:#fff;color:var(--ink)}
 .pickone + .cards{margin-top:10px}
@@ -206,3 +206,8 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 form .soft,.soft.pill{min-height:48px;border-radius:99px;font-size:16px}
 .soft:disabled{opacity:.6;cursor:default}
 .act .btn.more{flex:2}
+/* choosing what to share, over the last slide */
+.sheet{position:absolute!important;inset:0;z-index:5!important;display:flex;flex-direction:column;justify-content:flex-end;background:#000000b3}
+.sheet:empty{display:none}
+.sheet .plate{background:#1d1d1d;margin-top:calc(var(--st) + 62px)}
+section>.pickone button{min-height:42px;font-size:15px}
