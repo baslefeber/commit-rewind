@@ -1,6 +1,7 @@
 // Small rules about whose year is on screen, and where the next visitor goes. No DOM in here, so it can be tested.
 
 import { validUser } from './github.js';
+import { typeOfSlug, typeSlug } from './pairs.js';
 
 /** The username in what somebody typed or pasted, as { user } or { error }. */
 export function readUser(text) {
@@ -21,8 +22,16 @@ export const openedFromLink = (linked, user, state) => !!linked && !state?.mine 
 /** The username form. It keeps the year of the story you just watched. */
 export const formUrl = (path, year, now) => (year === defaultYear(now) ? path : `${path}?year=${year}`);
 
-/** The same for whoever comes from a friend or the demo. They were told that no login is needed, so the username comes first there. */
-export const nameFirstUrl = (path, year, now) => { const url = formUrl(path, year, now); return `${url}${url.includes('?') ? '&' : '?'}public`; };
+/** The same for whoever comes from a friend or the demo. They were told that no login is needed, so the username comes first there. friend goes along, so their year can end with the two of them. */
+export const nameFirstUrl = (path, year, now, friend) => { const url = formUrl(path, year, now); return `${url}${url.includes('?') ? '&' : '?'}public${friend ? `&${friendQuery(friend)}` : ''}`; };
+
+/** The friend whose link somebody opened, as { type, name }, or null. Anybody can write such an address, so the type has to be one of the eight. name is '' when the link holds none, or no real username. */
+export function friendFrom(params) {
+  const type = typeOfSlug(params.get('with') || ''), name = params.get('from') || '';
+  return type ? { type, name: validUser(name) ? name : '' } : null;
+}
+/** The same friend for in an address. */
+export const friendQuery = ({ type, name }) => `with=${typeSlug(type)}${name ? `&from=${encodeURIComponent(name)}` : ''}`;
 
 /** A line for people who opened the site inside another app, or nothing. In such an app on Android a picture cannot be shared or saved. */
 export function inAppHint(agent, canShare) {

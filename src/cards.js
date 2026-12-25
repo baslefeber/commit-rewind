@@ -2,6 +2,7 @@
 // They are 1080 x 1920, the size of an Instagram story. Instagram covers about 250 px at the top and bottom, and a feed may only show
 // the middle 1080 x 1350. So everything to read sits between 340 and 1600, and only drawings run off the edges.
 import { C, coverColors, covers, esc, range, teamPhoto } from './art.js';
+import { pairLine } from './pairs.js';
 import { SITE, fmt, hourLabel, percent, totalText } from './share.js';
 import { TYPE_ART } from './types.js';
 
@@ -104,6 +105,8 @@ const CITY = 100; // more towers than this do not fit
 const art = (w) => covers([...new Set([...w.projects.map((q) => q.name), ...w.firsts])]);
 const during = (w, list) => list.reduce((n, h) => n + w.hours[h], 0);
 const isLate = (h) => h > 22 || h < 5;
+/** The other half of the pair card. The link of somebody who signed in has no name. */
+const mate = (w) => w.pair.name || 'a friend';
 /** I, or a friend by name when the name is short enough to be read. */
 const subject = (w, me) => (me ? 'I' : [...w.name].length < 13 ? w.name : 'They');
 
@@ -301,12 +304,27 @@ export const DESIGNS = [
     p.box(0, 1290, 1080, 630, 0, bg); p.box(0, 1278, 1080, 14, 0, bg === C.ink ? '#fff' : C.ink);
     p.say(toolJoke(w, me ? 'I' : 'they'), 1448, 74, fg, { lines: 2 });
   } },
+  // Only for whoever came in through the link of a friend. Their own type is on the left, in the order of the title.
+  { name: 'You two', theme: () => 1, fits: (w) => !!w.pair, post: (w) => `${w.pair.name || 'A friend'} and I are ${w.pair.type} and ${w.type.name}. ${pairLine(w.type.name, w.pair.type)}`, async draw(p, w, [, bg, fg], me, x) {
+    const title = `You and ${mate(w)}`, wide = 440, high = 640, edge = 20;
+    p.rays(540, 850, bg === C.ink ? '#ffffff1c' : bg === C.paper ? '#ffc53d66' : '#ffffff30');
+    if (p.fits(title, 88, 900)) p.text(title, L, 437, 132, fg, { min: 88 }); else { p.text('You and', L, 388, 66, fg); p.poster(mate(w), L, 412, W, 62, fg, { all: false }); }
+    for (const [i, type] of [w.type.name, w.pair.type].entries()) {
+      const left = -wide / 2, top = -high / 2, inner = wide - edge * 2, art = inner * 302 / 264;
+      x.save(); x.translate(540 + (i ? 226 : -226), 850 + (i ? 14 : -14)); x.rotate(i ? 0.055 : -0.055);
+      p.box(left + 14, top + 14, wide, high, 44, bg === C.ink ? '#ffffff40' : C.ink); p.box(left, top, wide, high, 44, bg === C.paper ? '#fff' : C.paper);
+      p.box(left + edge, top + edge, inner, high - edge * 2, 28, C.ink); await p.svg(`<svg>${TYPE_ART[type]}</svg>`, left + edge, top + edge, inner, art, [28, 28, 0, 0], '0 0 264 302');
+      p.text(type, 0, top + edge + art + (high - edge * 2 - art) / 2 + 19, 56, '#fff', { max: inner - 40, min: 40, align: 'center' });
+      x.restore();
+    }
+    p.say(pairLine(w.type.name, w.pair.type), 1440, 76, fg);
+  } },
 ];
 
-/** The cards that say something about this year, best one first. Whoever builds with AI tools for a good part starts with that, right after the type. Night people start with their hour, somebody with one or two projects with the cup. */
+/** The cards that say something about this year, best one first. The two of you come before everything. Whoever builds with AI tools for a good part starts with that, right after the type. Night people start with their hour, somebody with one or two projects with the cup. */
 export function lineUp(w) {
   const second = w.projects.length < 3 ? 'Project of the year' : isLate(w.peakHour) ? 'Busiest hour' : '';
-  const place = (d) => (d.name === 'Builder type' ? 0 : d.name === 'Made with AI' && aiPart(w) >= 20 ? 1 : d.name === second ? 2 : 3);
+  const place = (d) => (d.name === 'You two' ? -1 : d.name === 'Builder type' ? 0 : d.name === 'Made with AI' && aiPart(w) >= 20 ? 1 : d.name === second ? 2 : 3);
   return DESIGNS.filter((d) => !d.fits || d.fits(w)).sort((c, d) => place(c) - place(d));
 }
 

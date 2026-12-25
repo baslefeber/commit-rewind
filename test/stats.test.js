@@ -118,7 +118,7 @@ test('opens a zipped export', async () => {
 });
 
 test('the modules can be joined into one script without name clashes', () => {
-  const code = ['art.js', 'types.js', 'music.js', 'share.js', 'cards.js', 'player.js'].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
+  const code = ['art.js', 'types.js', 'pairs.js', 'music.js', 'share.js', 'cards.js', 'player.js'].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
   // The same as page() in bin/commit-rewind.js. A name that is there twice is a syntax error.
   assert.doesNotThrow(() => new Function(code.replace(/^import .*$/gm, '').replace(/^export /gm, '')));
 });
@@ -143,14 +143,14 @@ test('the form link and the command only name the year when they have to', () =>
 
 test('sharing a friend’s year does not say it is yours', () => {
   const w = demo(2026); w.talks = { sources: ['Claude'], topics: [] };
-  for (const d of DESIGNS) { assert.match(d.post(w, true), /\b(I|my|me)\b/i); assert.doesNotMatch(d.post(w, false), /\b(I|my|me)\b/i); assert.doesNotMatch(d.post(w, false), /—|undefined|NaN/); }
+  for (const d of DESIGNS.filter((x) => x.name !== 'You two')) { assert.match(d.post(w, true), /\b(I|my|me)\b/i); assert.doesNotMatch(d.post(w, false), /\b(I|my|me)\b/i); assert.doesNotMatch(d.post(w, false), /—|undefined|NaN/); }
   assert.match(nextStep('saved', true), /Make yours/); assert.doesNotMatch(nextStep('saved'), /Make yours/);
   for (const done of ['shared', 'saved', 'held', 'taken']) assert.match(nextStep(done), /Copy the link too/);
   for (const done of ['shared', 'saved', 'held', 'taken', 'copied', 'attach']) assert.ok(nextStep(done) && nextStep(done, true));
 });
 
 test('the text of a post never names a project', () => {
-  const w = demo(2026); w.talks = { sources: ['Claude'], topics: [] };
+  const w = demo(2026); w.talks = { sources: ['Claude'], topics: [] }; w.pair = { type: 'The Builder', name: 'robin' };
   for (const d of DESIGNS) for (const q of w.projects) assert.ok(!d.post(w, true).includes(q.name));
 });
 
@@ -167,7 +167,7 @@ test('percentages never round to nothing or to everything', () => {
 
 test('a post says it when only the latest commits were counted, and only names a best hour that stands out', () => {
   const w = { ...demo(2026), total: 4000, sampled: 'latest' }, tie = { ...demo(2026), hours: Array(24).fill(9) };
-  for (const d of DESIGNS.filter((x) => !['Every day', 'Commits', 'Asked the AI'].includes(x.name))) assert.match(d.post(w, true), /Counted from my latest 748 commits\.$/);
+  for (const d of DESIGNS.filter((x) => !['Every day', 'Commits', 'Asked the AI', 'You two'].includes(x.name))) assert.match(d.post(w, true), /Counted from my latest 748 commits\.$/);
   const post = (name, more) => DESIGNS.find((d) => d.name === name).post({ ...w, ...more }, true);
   assert.match(post('Projects', { sampled: 'public', recent: 1000 }), /Counted from my private and latest 1,000 public commits\.$/); assert.match(post('Projects', { sampled: 'some' }), /Counted from the 748 commits GitHub could find\.$/);
   assert.doesNotMatch(post('Every day', { about: '+' }), /One every/); // nobody knows how many there really were

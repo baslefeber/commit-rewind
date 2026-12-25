@@ -22,28 +22,30 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- The page does not wait for the font. src/cards.js does, for a moment, unless something blocks it. -->
 <link id="font" rel="stylesheet" media="print" onload="this.media='all'" onerror="this.media='all'" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
-<link rel="stylesheet" href="src/style.css?v=0f3bfce6">
+<link rel="stylesheet" href="src/style.css?v=338c50b3">
 <!-- npm run pages fills in the versions, see scripts/pages.js. The first script is for a browser that still mixes old and new files: it gets them all again, once a minute at most. -->
 <script id="heal">addEventListener('error',function(){try{if(document.querySelector('.rows')||Date.now()-sessionStorage.getItem('commit-rewind-heal')<6e4)return;sessionStorage.setItem('commit-rewind-heal',Date.now())}catch(e){return}var all=[];document.querySelectorAll('link[rel=modulepreload]').forEach(function(l){all.push(l.href,l.href.split('?')[0])});Promise.all(all.map(function(u){return fetch(u,{cache:'reload'})})).then(function(){location.reload()})})</script>
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=0f3bfce6","./src/art.js":"./src/art.js?v=0f3bfce6","./src/cards.js":"./src/cards.js?v=0f3bfce6","./src/chats.js":"./src/chats.js?v=0f3bfce6","./src/config.js":"./src/config.js?v=0f3bfce6","./src/demo.js":"./src/demo.js?v=0f3bfce6","./src/github.js":"./src/github.js?v=0f3bfce6","./src/links.js":"./src/links.js?v=0f3bfce6","./src/music.js":"./src/music.js?v=0f3bfce6","./src/player.js":"./src/player.js?v=0f3bfce6","./src/private.js":"./src/private.js?v=0f3bfce6","./src/share.js":"./src/share.js?v=0f3bfce6","./src/stats.js":"./src/stats.js?v=0f3bfce6","./src/tools.js":"./src/tools.js?v=0f3bfce6","./src/types.js":"./src/types.js?v=0f3bfce6"}}</script>
-<link rel="modulepreload" href="src/app.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/art.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/cards.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/chats.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/config.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/demo.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/github.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/links.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/music.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/player.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/private.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/share.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/stats.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/tools.js?v=0f3bfce6">
-<link rel="modulepreload" href="src/types.js?v=0f3bfce6">
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=338c50b3","./src/art.js":"./src/art.js?v=338c50b3","./src/cards.js":"./src/cards.js?v=338c50b3","./src/chats.js":"./src/chats.js?v=338c50b3","./src/config.js":"./src/config.js?v=338c50b3","./src/count.js":"./src/count.js?v=338c50b3","./src/demo.js":"./src/demo.js?v=338c50b3","./src/github.js":"./src/github.js?v=338c50b3","./src/links.js":"./src/links.js?v=338c50b3","./src/music.js":"./src/music.js?v=338c50b3","./src/pairs.js":"./src/pairs.js?v=338c50b3","./src/player.js":"./src/player.js?v=338c50b3","./src/private.js":"./src/private.js?v=338c50b3","./src/share.js":"./src/share.js?v=338c50b3","./src/stats.js":"./src/stats.js?v=338c50b3","./src/tools.js":"./src/tools.js?v=338c50b3","./src/types.js":"./src/types.js?v=338c50b3"}}</script>
+<link rel="modulepreload" href="src/app.js?v=338c50b3">
+<link rel="modulepreload" href="src/art.js?v=338c50b3">
+<link rel="modulepreload" href="src/cards.js?v=338c50b3">
+<link rel="modulepreload" href="src/chats.js?v=338c50b3">
+<link rel="modulepreload" href="src/config.js?v=338c50b3">
+<link rel="modulepreload" href="src/count.js?v=338c50b3">
+<link rel="modulepreload" href="src/demo.js?v=338c50b3">
+<link rel="modulepreload" href="src/github.js?v=338c50b3">
+<link rel="modulepreload" href="src/links.js?v=338c50b3">
+<link rel="modulepreload" href="src/music.js?v=338c50b3">
+<link rel="modulepreload" href="src/pairs.js?v=338c50b3">
+<link rel="modulepreload" href="src/player.js?v=338c50b3">
+<link rel="modulepreload" href="src/private.js?v=338c50b3">
+<link rel="modulepreload" href="src/share.js?v=338c50b3">
+<link rel="modulepreload" href="src/stats.js?v=338c50b3">
+<link rel="modulepreload" href="src/tools.js?v=338c50b3">
+<link rel="modulepreload" href="src/types.js?v=338c50b3">
 </head>
 <body>
 <main id="stage"><section class="intro on" style="--bg:#0b0b0b"><div class="plate"><h1>Your year in commits</h1><p>What you built, as a story to tap through and share.</p><noscript>This page needs JavaScript.</noscript></div></section></main>
-<script type="module" src="src/app.js?v=0f3bfce6"></script>
+<script type="module" src="src/app.js?v=338c50b3"></script>
 </body>
 </html>

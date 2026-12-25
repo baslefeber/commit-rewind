@@ -8,9 +8,9 @@ Your year in commits, as a story you can tap through and share. Made for phones,
 
 [![Four slides from the demo](screenshot.png)](https://baslefeber.github.io/commit-rewind/)
 
-You get your commit count, your languages, your busiest hour and day, your new repos, your top project, a month by month race between your projects, the word you repeat most, what your AI tools made, your longest break, the projects that are still waiting for you and a builder type. The last slide has up to ten cards to share, like your builder type, a nutrition label of your year and a city with a tower per project. Each comes in six colours.
+You get your commit count, your languages, your busiest hour and day, your new repos, your top project, a month by month race between your projects, the word you repeat most, what your AI tools made, your longest break, the projects that are still waiting for you and a builder type. The last slide has up to ten cards to share, eleven after a friend's link, like your builder type, a nutrition label of your year and a city with a tower per project. Each comes in six colours.
 
-Copy link gives you a link to the page about your builder type, where friends can start their own. What it says about you depends on how you made your year, see [what a link reveals](#what-a-link-reveals). Copy profile badge gives you a small picture of your type for the README of your GitHub profile.
+Copy link gives you a link to the page about your builder type, where friends can start their own. Whoever comes in that way ends their year with a card of the two of you, both types and one line about them, and can send it back. What it says about you depends on how you made your year, see [what a link reveals](#what-a-link-reveals). Copy profile badge gives you a small picture of your type for the README of your GitHub profile.
 
 ## What it can read
 
@@ -39,6 +39,8 @@ Signed in, you can switch it off with "Count what AI tools committed" under Choo
 ## Private repos
 
 On the first screen, tap "Sign in with GitHub". GitHub first asks you to sign in, and the first time also which repos it may read. It can never change them. Your year starts right away, with your real project names. Only you see it. On the last slide, before you share, you can switch the cards to your public projects only, leave projects out, rename them or hide private names. A card says it when it shows a private name, or a word that is only in your private commits, with a button to hide it right there. Once a private name is hidden, the most used word no longer comes from what that project's commits say. If you picked too few repos, "Pick other repos" under Choose brings you back to GitHub's list.
+
+When you came in through a friend's link, their builder type, and their username if it was in the link, stay in the tab too, so your year can end with a card of the two of you.
 
 Phones like to reload a tab after you have been in another app, so your year stays in that tab, with the project names and commit messages in it. It is gone when you tap "Forget this year" or close the tab, unless your browser reopens that tab within two hours. After that it is dropped the next time you open the start page or the demo. The token is not kept.
 
@@ -83,7 +85,7 @@ Two repos with the same `name` are counted as one project. What `mine` does is u
 
 ## Privacy
 
-There is no tracking and nothing is stored on a server. Public commits stay in the browser tab too, and are used again for ten minutes, so a second try does not start all over. The website talks to the GitHub API and loads a font from Google Fonts. The page from the command line loads that font too when you open it. Chat exports and pasted answers are read on your device and never uploaded.
+Nothing about you is stored on a server, and there are no cookies. The site only keeps totals per day: how many times it was opened, how many times a builder type page was opened, how many people saw their year to the end and how many of those came from a friend, how many shared, and how many tapped the star. One word goes out for that, like `story`, with no username, no numbers from your year and no ID. A browser that asks not to be tracked is not counted. The code is in `src/count.js` and `server/count.ts`, and like with any request, the host may keep standard logs for a while. Public commits stay in the browser tab too, and are used again for ten minutes, so a second try does not start all over. The website talks to the GitHub API and that counter, and loads a font from Google Fonts. The page from the command line loads that font too when you open it. Chat exports and pasted answers are read on your device and never uploaded.
 
 If you sign in for private repos:
 
@@ -100,7 +102,9 @@ If you sign in for private repos:
 | Signed in with GitHub | `/type/night-owl/` | A builder type, nothing else. No username, no numbers, no project names. Your story cannot be opened by anybody else |
 | From the command line | `/type/night-owl/` | The same, a builder type and nothing else |
 
-The X and LinkedIn buttons use the same link, and the profile badge does too. Anybody can type any name into such an address, so the link is not proof of a type. Everything on the card itself is in the picture, so look at that before you share it.
+"Send it back" is only there after you opened a friend's link. It adds the builder type of that friend to your link, like `/type/night-owl/?u=robin&year=2026&with=builder`, or `/type/night-owl/?with=builder` when you signed in. The friend's username is never in it. The card itself does show that username, when their link had it. A friend who taps "Make yours" takes your builder type along to the start page, and your username if your link had it.
+
+The X and LinkedIn buttons use the same link as Copy link, and the profile badge does too. Anybody can type any name into such an address, so the link is not proof of a type. Everything on the card itself is in the picture, so look at that before you share it.
 
 The page from the command line has your project names and counts in it, but no commit messages apart from your most used word. Check the names before you share it, and use `--hide-names`, `hide` or `name` for anything private.
 

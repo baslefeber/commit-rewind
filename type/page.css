@@ -4,18 +4,26 @@ body{background:var(--c);color:#0b0b0b;font:600 17px/1.35 Archivo,"Helvetica Neu
 a{color:inherit}
 a:focus-visible{outline:3px solid #0b0b0b;outline-offset:3px}
 [hidden]{display:none!important}
-p,li span{text-wrap:pretty}
+p,li span{text-wrap:pretty;overflow-wrap:anywhere}
 img{display:block}
 h1{font-size:min(5.4rem,14vw);font-weight:900;line-height:.9;letter-spacing:-.04em;text-wrap:balance}
 h1 span{display:block;font-size:1.25rem;font-weight:800;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}
+h1 b{font:inherit}
 #who{margin-bottom:.35em}
 #when:not(:empty){margin-top:.45em}
 .go{display:flex;flex-wrap:wrap;gap:10px}
 .btn{flex:1 1 200px;display:grid;place-items:center;min-height:58px;padding:10px 24px;border:3px solid #0b0b0b;border-radius:30px;background:#0b0b0b;color:#fff;font-size:1.15rem;font-weight:800;text-align:center;text-decoration:none;overflow-wrap:anywhere}
+.text{justify-self:start;display:grid;align-items:center;min-height:44px;font-size:.95rem;font-weight:700;text-underline-offset:4px}
+button{font-family:inherit;cursor:pointer}
 .btn:active{transform:scale(.97)}
 .second{background:none;color:inherit}
+.why{font-size:1.15rem;font-weight:800;line-height:1.25}
 .small{font-size:.88rem;font-weight:550}
 .one .art{width:100%;height:min(114vw,45vh);object-fit:cover;object-position:50% 40%;border-bottom:4px solid #0b0b0b}
+.pair h1{font-size:min(3rem,9vw);line-height:1}
+.one .both{display:flex;object-fit:fill}
+.both img{flex:1;min-width:0;height:100%;object-fit:cover;object-position:50% 40%}
+.both img+img{border-left:4px solid #0b0b0b}
 .side{display:grid;gap:16px;padding:20px 20px max(28px,env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
 .side>*{min-width:0}
 nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9.2rem),1fr));gap:8px 12px;padding-top:16px;border-top:3px solid #0b0b0b}
@@ -41,5 +49,9 @@ nav .all{text-decoration:underline;text-underline-offset:4px}
 .one .art{position:sticky;top:0;width:min(46vw,87.4vh);height:100vh;border:0;border-right:4px solid #0b0b0b}
 .side{flex:1;align-content:center;margin:0;padding:32px clamp(24px,5vw,80px);max-width:800px}
 h1{font-size:min(6rem,6.4vw)}
+.pair h1{font-size:min(3.6rem,4vw)}
+.one .both{flex-direction:column}
+.both img{width:100%;min-height:0}
+.both img+img{border-left:0;border-top:4px solid #0b0b0b}
 }
 @media(prefers-reduced-motion:no-preference){.btn{transition:transform .15s}}

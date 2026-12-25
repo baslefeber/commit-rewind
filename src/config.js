@@ -5,3 +5,6 @@ export const SIGN_IN = {
   slug: 'commit-rewind', // the last part of github.com/apps/...
   exchange: 'https://mrvkfhuijubgtjfuimia.supabase.co/functions/v1/commit-rewind-signin', // the address where server/index.ts runs
 };
+
+// Where server/count.ts runs, for totals per day without anything about people. Empty means no counting.
+export const COUNTER = 'https://mrvkfhuijubgtjfuimia.supabase.co/functions/v1/commit-rewind-count';

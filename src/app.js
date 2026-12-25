@@ -5,8 +5,9 @@ import { DESIGNS, drawCard } from './cards.js';
 import { SIGN_IN } from './config.js';
 import { demo } from './demo.js';
 import { fetchCommits } from './github.js';
-import { defaultYear, formUrl, inAppHint, localCommand, nameFirstUrl, openedFromLink, readUser } from './links.js';
+import { defaultYear, formUrl, friendFrom, friendQuery, inAppHint, localCommand, nameFirstUrl, openedFromLink, readUser } from './links.js';
 import { coverRows, play } from './player.js';
+import { tally } from './count.js';
 import { addPublic, applyChoices, fetchPrivate, finishSignIn, firstChoices, forgetYear, hasRepos, hideNames, installUrl, isPicking, keepYear, keptYear, nameWords, signIn, signOut, startAgain, startPicking, startedHere, withoutTools } from './private.js';
 import { copyText, fmt, openSheet } from './share.js';
 import { buildStats } from './stats.js';
@@ -22,7 +23,14 @@ let chats = null; // the counts from a ChatGPT or Claude export
 const talks = {}; // topics somebody brought back from ChatGPT or Claude
 let from = ''; // whose public year was on screen before the sign-in
 
-const home = () => formUrl(location.pathname, year, now), makeYours = () => nameFirstUrl(location.pathname, year, now);
+// Who sent this visitor here. It stays in the tab, so it is still there after the trip to GitHub and after a reload.
+const FRIEND = 'commit-rewind-friend';
+let sender = friendFrom(params);
+try { if (sender) sessionStorage.setItem(FRIEND, friendQuery(sender)); else sender = friendFrom(new URLSearchParams(sessionStorage.getItem(FRIEND) || '')); } catch { /* storage is blocked, so it lasts until a reload */ }
+/** The friend for the pair card, but not when somebody opened a link of their own. */
+const pairFor = (user) => (sender?.name.toLowerCase() === user.toLowerCase() ? null : sender);
+
+const home = () => formUrl(location.pathname, year, now), makeYours = (type, name) => nameFirstUrl(location.pathname, year, now, type && { type, name });
 const explain = (e) => (e instanceof TypeError ? 'Something went wrong here. Try again.' : e.message);
 const count = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
@@ -47,13 +55,16 @@ function waiting(title, line) {
   return (text) => (busy.textContent = text);
 }
 
+/** Somebody saw their own year to the end. */
+const finished = (w) => { tally('story'); if (w.pair) tally('story_friend'); };
+
 function start(w, user, extra) {
   const friend = !!user && openedFromLink(linked, user, history.state);
   if (user) history.replaceState({ ...history.state, mine: !friend }, '', `?u=${user}&year=${year}${friend && told ? `&type=${encodeURIComponent(told)}` : ''}`);
   if (!friend) from = user || '';
-  const note = !user ? 'This is a made-up person. Try it with your own year.' : friend ? `${told && told !== w.type.name ? `The link said ${told}, but the numbers now say` : `${user.length > 24 ? 'This' : user} was`} ${w.type.name}. Which one are you?`
+  const note = !user ? 'This is a made-up person. Try it with your own year.' : friend ? `${told && told !== w.type.name ? `The link said ${told}, but the numbers now say` : `${user.length > 24 ? 'This' : user} was`} ${w.type.name}. Make yours and see what you two are.`
     : ['Public commits only, merges left out.', extra].filter(Boolean).join(' ');
-  const { go, count: slides } = play(stage, w, { end: () => history.replaceState({ ...history.state, end: true }, ''), byName: !!user, badge: !!user && !friend, note, friend, home: friend || !user ? makeYours() : null, addPrivate: canSignIn && user && !friend ? signInNow : null });
+  const { go, count: slides } = play(stage, w, { tally, end: () => { history.replaceState({ ...history.state, end: true }, ''); if (user && !friend) finished(w); }, byName: !!user, badge: !!user && !friend, note, friend, home: friend ? makeYours(w.type.name, user) : user ? null : makeYours(), addPrivate: canSignIn && user && !friend ? signInNow : null });
   if (history.state?.end) go(slides - 1); else announce(); // back from another app, so go on with the cards
 }
 
@@ -109,7 +120,7 @@ function restart(tab, error) {
 /** The same, and what came from ChatGPT or Claude goes too. */
 function forget() {
   for (const k of Object.keys(talks)) delete talks[k];
-  chats = null; from = ''; forgetYear(); restart('public');
+  chats = sender = null; from = ''; try { sessionStorage.removeItem(FRIEND); } catch { /* nothing kept */ } forgetYear(); restart('public');
 }
 
 /** Nothing public to show, which mostly means that everything is in private repos. */
@@ -126,7 +137,7 @@ function empty(user, mine) {
 
 /** A friend's link that shows no year. The buttons are for the visitor. */
 function nothing(text, again, title = 'No story here') {
-  screen(`<h2>${title}</h2><p class="small" id="why" role="status" style="overflow-wrap:anywhere">${esc(text)}</p><a class="btn" href="${esc(makeYours())}">Make yours</a>${again ? '<button class="link" id="again">Try again</button>' : ''}`);
+  screen(`<h2>${title}</h2><p class="small" id="why" role="status" style="overflow-wrap:anywhere">${esc(text)}</p><a class="btn" href="${esc(makeYours(told, linked))}">Make yours</a>${again ? '<button class="link" id="again">Try again</button>' : ''}`);
   if (again) $('#again').onclick = again;
 }
 
@@ -146,7 +157,7 @@ const PUBLIC = (user, error) => `<form><label for="user" class="small">Your GitH
 /** With the sign-in on, both ways are on one screen, the one that sees everything first. With ?public in the address the username comes first. */
 const SIGN = (look) => `<button type="button" class="${look}" id="signin">Sign in with GitHub</button>
     <p class="small">Free. GitHub asks you to sign in, and then which repos to count, private ones too. It can only read.</p>
-    <details class="small"><summary>What we read, and what GitHub says</summary><p>We read dates, commit messages and project names. The permission on GitHub covers your code too, but this page never asks for it. A commit is one saved change. The ones that AI tools like Claude or Lovable made for you count too. It all goes from GitHub to this tab. It is gone when you close the tab, unless your browser reopens it within two hours. GitHub may say that the app can act on your behalf. That is its standard text for apps like this. All this one can do is read.</p></details>`;
+    <details class="small"><summary>What we read, and what GitHub says</summary><p>We read dates, commit messages and project names. The permission on GitHub covers your code too, but this page never asks for it. We do count how many people visit, finish and share, as totals per day, without anything about you. A commit is one saved change. The ones that AI tools like Claude or Lovable made for you count too. It all goes from GitHub to this tab. It is gone when you close the tab, unless your browser reopens it within two hours. GitHub may say that the app can act on your behalf. That is its standard text for apps like this. All this one can do is read.</p></details>`;
 const NAME = (user, error, look) => `<form class="one">${INPUT(user, true)}<button class="${look}" id="public">Show</button><p class="small err" role="alert">${esc(error)}</p></form>`;
 const BOTH = (user, error) => `${params.has('public') ? `<p class="small">Type your GitHub username. No login needed.</p>${NAME(user, error, 'btn')}<p class="or small"><span>or count private repos too</span></p>${SIGN('soft pill')}`
     : `${SIGN('btn')}<p class="or small"><span>or only public commits, no login</span></p>${NAME(user, error, 'soft')}`}
@@ -162,7 +173,7 @@ async function peek() {
 /** The first screen. tab is public or private, for when the sign-in is off. */
 function form({ tab = 'public', error = '', user = '' } = {}) {
   const hint = inAppHint(navigator.userAgent, !!navigator.share);
-  screen(`<div class="hello"><div><h1>Your ${year} in commits</h1><p>What you built, as a story to tap through and share.</p></div><a class="peek" href="?demo"><span>See a demo</span></a></div>
+  screen(`<div class="hello"><div><h1>Your ${year} in commits</h1><p>${sender ? `${sender.name && sender.name.length < 25 ? esc(sender.name) : 'Your friend'} is ${sender.type}. Make yours and see what you two are.` : 'What you built, as a story to tap through and share.'}</p></div><a class="peek" href="?demo"><span>See a demo</span></a></div>
     ${hint ? `<p class="small">${hint}</p>` : ''}${canSignIn ? BOTH(user, error) : `<div class="pickone" role="group" aria-label="Which commits to count">${[['public', 'Public only'], ['private', 'Private too']].map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
     ${tab === 'public' ? PUBLIC(user, error) : PRIVATE()}`}`);
   setTimeout(peek, 50);
@@ -193,6 +204,7 @@ async function load(user) {
     if (!w) return empty(user, mine);
     w.chats = mine ? chats : null;
     w.talks = mine ? talkTopics(talks) : null;
+    w.pair = mine ? pairFor(user) : null;
     start(w, user, note);
   } catch (e) {
     const unknown = e.status === 404 || e.status === 422, text = explain(e) + (e.wait ? LIMIT : '');
@@ -286,14 +298,14 @@ function story(kept) {
   const make = (choices, words = []) => {
     const some = applyChoices(live, choices);
     some.hideWords.push(...words, ...(now.signed ? [] : nameWords(user)));
-    return Object.assign(buildStats(some.commits, { year, name: user, ...some }), { chats, talks: talkTopics(talks, some.hideWords, some.repoInfo, user), unsigned: !now.signed });
+    return Object.assign(buildStats(some.commits, { year, name: user, ...some }), { chats, talks: talkTopics(talks, some.hideWords, some.repoInfo, user), unsigned: !now.signed, pair: pairFor(user) });
   };
   const mixed = there.some(isPrivate) && !there.every(isPrivate);
   const publicOnly = Object.fromEntries(repos.map((r) => [r, { ...everything[r], use: !isPrivate(r) }])), open = mixed ? make(publicOnly) : null, whole = make(everything);
   const sign = () => { Object.assign(whole, make(everything)); if (open) Object.assign(open, make(publicOnly)); };
   keep();
   const { go, count: slides } = play(stage, whole, { byName: false, badge: true, friend: false, home: null, note: `Tap Choose to leave out projects or your username.${note ? ` ${note}` : ''}${missing}`, open,
-    chosen: () => make(now.choices, now.words), shown: now.shown, use: (k) => keep({ shown: k }), end: () => keep({ end: true }), forget,
+    chosen: () => make(now.choices, now.words), shown: now.shown, use: (k) => keep({ shown: k }), tally, end: () => { keep({ end: true }); finished(whole); }, forget,
     hide: (names) => { keep(names.said ? { words: [...now.words, names.word] } : { choices: hideNames(now.choices, names, data.repoInfo, user) }); return make(now.choices, now.words); },
     choose: (box, done) => chooser(box, { repos, total, hand, data, choices: now.choices, isPrivate, user, signed: now.signed, tools: now.tools }, (choices, signed, tools) => {
       // The tools are in every number of the story, so with this the slides are made again too.
@@ -375,6 +387,7 @@ async function comeBack() {
 // Back from the first screen to a story that is not there any more.
 addEventListener('popstate', () => { if (!$('#top')) location.reload(); });
 
+tally('visit');
 if (params.has('demo')) { signOut(); if (canSignIn) keptYear(); start(demo(year)); }
 else if (!await comeBack()) {
   const kept = canSignIn && keptYear(); // always asked for, because that drops a year that is too old

@@ -1,4 +1,5 @@
 // The share buttons and what they say.
+import { typeSlug } from './pairs.js';
 
 export const SITE = 'https://baslefeber.github.io/commit-rewind/';
 export const REPO = 'https://github.com/baslefeber/commit-rewind';
@@ -12,21 +13,21 @@ export const totalText = (w) => (w.about === '~' ? '~' : '') + fmt(w.total) + (w
 /** A share of the whole as a round number. It is 0 for a little bit, and only 100 when it is everything. */
 export const percent = (n, all) => (n === all ? 100 : Math.min(99, Math.round(n / all * 100)));
 
-/** The page about the builder type of w. byName: anybody can open this year with the username, so the link may lead there. Otherwise it holds no name. */
-export function typeLink(w, byName) {
-  const page = `${SITE}type/${typeSlug(w)}/`;
-  return byName && !w.unsigned ? `${page}?u=${encodeURIComponent(w.name)}&year=${w.year}` : page;
+/** The page about the builder type of w. byName: anybody can open this year with the username, so the link may lead there. Otherwise it holds no name.
+ * back: the link goes back to the friend who started it, so their type is in it too, and the page shows the two together. It never holds the name of that friend. */
+export function typeLink(w, byName, back) {
+  const about = [...(byName && !w.unsigned ? [`u=${encodeURIComponent(w.name)}`, `year=${w.year}`] : []), ...(back ? [`with=${typeSlug(w.pair.type)}`] : [])];
+  return `${SITE}type/${typeSlug(w.type.name)}/${about.length ? '?' : ''}${about.join('&')}`;
 }
-const typeSlug = (w) => w.type.name.slice(4).toLowerCase().replace(' ', '-');
 
 /** A picture with a link, for the readme of a GitHub profile. */
-export const badgeCode = (w, byName) => `[![${w.type.name}, my builder type on Commit Rewind](${SITE}badge/${typeSlug(w)}.svg)](${typeLink(w, byName)})`;
+export const badgeCode = (w, byName) => `[![${w.type.name}, my builder type on Commit Rewind](${SITE}badge/${typeSlug(w.type.name)}.svg)](${typeLink(w, byName)})`;
 
 /** One or two short sentences for the status line. done is what just happened. */
 export function nextStep(done, friend = false) {
   const text = { shared: 'Done.', saved: 'Image saved.', held: 'Got it in your photos?', taken: 'Image copied.', copied: 'Image copied. Paste it into your post.', attach: 'Image saved. Add it to your post.' }[done];
   if (done === 'copied' || done === 'attach') return text;
-  return `${text} ${friend ? 'Now tap Make yours to see your own year.' : 'Copy the link too, so friends can make theirs.'}`;
+  return `${text} ${friend ? 'Now tap Make yours and see what you two are.' : 'Copy the link too, and send it to somebody to see what you two are.'}`;
 }
 
 export async function copyText(text) {
@@ -65,7 +66,7 @@ const ICON = {
 
 /**
  * Fills row with the buttons. A phone gets one big Share, because its share sheet hands the image to any app. Elsewhere there is a button per site.
- * byName is for typeLink, picker holds the card that is chosen, say shows a line under the buttons, with a link when it gets one, and clears it when it gets nothing.
+ * byName is for typeLink, picker holds the card that is chosen, say shows a line under the buttons, with a link when it gets one, and clears it when it gets nothing. done is true when it worked.
  */
 export function shareRow(row, byName, say, friend, picker) {
   const phone = matchMedia('(pointer: coarse)').matches;
@@ -82,6 +83,7 @@ export function shareRow(row, byName, say, friend, picker) {
   // The old image goes at once, so a quick tap after a swipe never sends the card before it. The new one is drawn when the swiping stops.
   picker.onturn = () => { clear(); say(''); };
   picker.onchange = () => { say(''); draw(); }; draw();
+  const did = (line, link) => say(line, link, true);
   const save = (blob) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = `rewind-${picker.w.year}.png`; a.click();
@@ -91,7 +93,7 @@ export function shareRow(row, byName, say, friend, picker) {
   const hold = (blob) => {
     const src = URL.createObjectURL(blob), sheet = row.parentElement.querySelector('.sheet');
     const close = openSheet(sheet, 'Save your card', `<h2>Press and hold the card</h2><p class="small">Then save it to your photos. <a href="${src}" download="rewind-${picker.w.year}.png">Download it instead</a>${navigator.share ? '' : '. Nothing happens? Open this page in your normal browser.'}</p><img src="${src}" alt="Your card, ${picker.card()}"><button type="button" class="btn" id="cancel">Close</button>`);
-    sheet.querySelector('#cancel').onclick = () => { close(); setTimeout(() => URL.revokeObjectURL(src), 10000); say(nextStep('held', friend)); };
+    sheet.querySelector('#cancel').onclick = () => { close(); setTimeout(() => URL.revokeObjectURL(src), 10000); did(nextStep('held', friend)); };
   };
   // Some browsers never answer when they do not allow it, so there is an end to the waiting.
   const copyImage = (blob) => Promise.race([(async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch { return false; } })(), new Promise((ok) => setTimeout(ok, 1500, false))]);
@@ -100,14 +102,15 @@ export function shareRow(row, byName, say, friend, picker) {
     if (!to) return;
     if (to === 'link') {
       const url = typeLink(picker.w, byName), ok = await copyText(url);
-      return say(!ok ? `Copying did not work here. The link is ${url}` : url.includes('?u=') ? 'Link copied. It shows the builder type and leads to this public year.' : 'Link copied. It only shows the builder type, no name or numbers.');
+      if (!ok) return say(`Copying did not work here. The link is ${url}`);
+      return did(`Copied. ${friend ? '' : 'Send this to somebody and see what you two are. '}${url.includes('?u=') ? 'It shows the builder type and leads to this public year.' : 'It only shows the builder type, no name or numbers.'}`);
     }
     if (failed) draw();
     if (!story) { asked = true; return say('The image is almost ready. Tap again in a second.'); }
-    if (to === 'save') { if (phone) return hold(story); save(story); return say(nextStep('saved', friend)); }
+    if (to === 'save') { if (phone) return hold(story); save(story); return did(nextStep('saved', friend)); }
     if (to === 'share') {
       // Only the image: some apps drop it when text comes along, and the address is on the card.
-      try { await navigator.share({ files: [new File([story], `rewind-${picker.w.year}.png`, { type: 'image/png' })] }); return say(nextStep('shared', friend)); } catch (err) { if (err.name === 'AbortError' || err.name === 'InvalidStateError') return; } // closed, or still open from an earlier tap
+      try { await navigator.share({ files: [new File([story], `rewind-${picker.w.year}.png`, { type: 'image/png' })] }); return did(nextStep('shared', friend)); } catch (err) { if (err.name === 'AbortError' || err.name === 'InvalidStateError') return; } // closed, or still open from an earlier tap
       return hold(story);
     }
     // X and LinkedIn take no image from a website, so it goes on the clipboard, and into a file where that is not allowed.
@@ -115,7 +118,7 @@ export function shareRow(row, byName, say, friend, picker) {
     const url = { x: `https://x.com/intent/post?text=${encodeURIComponent(picker.text())}&url=${page}`, linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${page}` }[to];
     const copied = await copyImage(image);
     if (!copied) save(image);
-    say(nextStep(!copied ? 'attach' : url ? 'copied' : 'taken', friend), url && { url, text: to === 'x' ? 'Open X' : 'Open LinkedIn' }); // the link is for a browser that stops the new tab
+    did(nextStep(!copied ? 'attach' : url ? 'copied' : 'taken', friend), url && { url, text: to === 'x' ? 'Open X' : 'Open LinkedIn' }); // the link is for a browser that stops the new tab
     if (url) setTimeout(() => open(url, '_blank', 'noopener'), 600); // long enough to read the line above, short enough for the browser to allow it
   };
 }

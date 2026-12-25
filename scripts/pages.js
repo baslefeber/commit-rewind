@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { C, esc } from '../src/art.js';
+import { typeSlug } from '../src/pairs.js';
 import { SITE } from '../src/share.js';
 import { builderType } from '../src/stats.js';
 import { TYPE_ART } from '../src/types.js';
@@ -37,7 +38,7 @@ export const types = Object.keys(TYPE_ART).map((name) => {
   let n = 1;
   while (typeOf(year(n)).name !== name) if (++n > 100) throw new Error(`Nothing gets you ${name}. Did builderType in src/stats.js change?`);
   const rule = words(n);
-  return { name, slug: name.slice(4).toLowerCase().replace(' ', '-'), rule, color, line: typeOf(year(n)).line,
+  return { name, slug: typeSlug(name), rule, color, line: typeOf(year(n)).line,
     how: `You get this type when ${rule}${name === 'The Builder' ? '' : ', and nothing else about your year stands out more'}.` };
 });
 
@@ -78,13 +79,16 @@ const typePage = (t) => html({ page: `type/${t.slug}/`, up: '../../', color: t.c
   body: `<main class="one">
 <img class="art" src="art.svg" width="264" height="302" alt="">
 <div class="side">
-<h1><span id="who">One of eight builder types</span> ${t.name.replace(/ (\S+)$/, '\u00a0$1')} <span id="when"></span></h1>
+<h1><span id="who">One of eight builder types</span> <b id="what">${t.name.replace(/ (\S+)$/, '\u00a0$1')}</b> <span id="when"></span></h1>
+<p id="both" hidden></p>
+<p class="why" id="why">Did a friend send you this? Make yours and see what you two are.</p>
+<div class="go"><a class="btn" id="make" href="../../?public">Which one are you?</a><a class="btn second" id="year" hidden>See their year</a></div>
+<p class="small" id="done" role="status" hidden></p>
 <p>${t.how}</p>
-<div class="go"><a class="btn" href="../../?public">Which one are you?</a><a class="btn second" id="year" hidden>See their year</a></div>
 ${about}
 <nav aria-label="The other seven types">
-${types.filter((o) => o !== t).map((o) => `<a href="../${o.slug}/"><img src="../${o.slug}/art.svg" width="44" height="50" alt="" loading="lazy">${o.name}</a>`).join('\n')}
-<a class="all" href="../">All eight side by side</a>
+${types.filter((o) => o !== t).map((o) => `<a href="../${o.slug}/?look"><img src="../${o.slug}/art.svg" width="44" height="50" alt="" loading="lazy">${o.name}</a>`).join('\n')}
+<a class="all" href="../?look">All eight side by side</a>
 </nav>
 </div>
 </main>`, script: `<script type="module" src="../page.js" data-type="${t.name}"></script>\n` });
@@ -94,14 +98,14 @@ const indexPage = () => html({ page: 'type/', up: '../', color: C.lime, title: '
 <header>
 <h1>Which builder type are you?</h1>
 <p>There are eight. Your strongest habit of the year decides.</p>
-<div class="go"><a class="btn" href="../?public">Find out</a></div>
+<div class="go"><a class="btn" id="make" href="../?public">Find out</a></div>
 ${about}
 </header>
 <ul>
-${types.map((t) => `<li><a href="${t.slug}/"><img src="${t.slug}/art.svg" width="264" height="302" alt=""><b>${t.name}</b><span>${t.rule[0].toUpperCase()}${t.rule.slice(1)}.</span></a></li>`).join('\n')}
+${types.map((t) => `<li><a href="${t.slug}/?look"><img src="${t.slug}/art.svg" width="264" height="302" alt=""><b>${t.name}</b><span>${t.rule[0].toUpperCase()}${t.rule.slice(1)}.</span></a></li>`).join('\n')}
 </ul>
 <p class="small">The percentages only count from 10 commits on.</p>
-</main>` });
+</main>`, script: '<script type="module" src="page.js"></script>\n' });
 
 const art = (name, attributes) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 302" ${attributes}>${TYPE_ART[name]}</svg>`;
 

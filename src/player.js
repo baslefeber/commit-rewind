@@ -3,7 +3,8 @@ import { C, covers, esc, range, teamPhoto } from './art.js';
 import { blip, boot, isMuted, resume, setMood, setMuted, suspend } from './music.js';
 import { aiPart, cardPicker, tarot, toolJoke, toolNames } from './cards.js';
 import { TYPE_ART } from './types.js';
-import { AUTHOR, REPO, addStep, badgeCode, copyText, fmt, hourLabel, percent, shareRow, totalText } from './share.js';
+import { pairLine } from './pairs.js';
+import { AUTHOR, REPO, addStep, badgeCode, copyText, fmt, hourLabel, percent, shareRow, totalText, typeLink } from './share.js';
 
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const LONG = 'January February March April May June July August September October November December'.split(' ');
@@ -17,10 +18,19 @@ const swirl = (colors) => `<svg class="art" viewBox="0 0 400 860" preserveAspect
 const RAINBOW = [[C.red, C.pink], [C.lime, C.blue], [C.mag, C.yel], [C.blue, C.mint], [C.yel, C.red], [C.pink, C.mag], [C.mint, C.ink], [C.red, C.lime]];
 export const coverRows = (year) => `<div class="rows" aria-hidden="true">${RAINBOW.map(([c, t], i) => `<span style="--c:${c};--t:${t};--i:${i}"><b>${Array(9).fill(year).join(' ')}</b></span>`).join('')}</div>`; // on a wide screen one would leave empty stripes
 
-/** What is left to do at the end. Sharing your own year is the loudest thing on the slide, for the rest it is Make yours. */
+/** What is left to do at the end. Sharing your own year, or sending it back to a friend, is the loudest thing on the slide, for the rest it is Make yours. */
 function endButtons({ home, local, addPrivate, forget, badge }) {
   return `<div class="act">${addPrivate ? '<button class="btn quiet" data-private>Add private repos</button>' : ''}${home ? `<a class="btn${local ? ' quiet' : ''}" href="${esc(home)}"${local ? ' target="_blank" rel="noopener"' : ''}>Make yours</a>` : ''}${forget ? '<button type="button" class="text" id="forget">Forget this year</button>' : ''}${badge ? '<button type="button" class="text" id="badge">Copy profile badge</button>' : ''}</div>`;
 }
+
+/** The star is asked for once, right after somebody shared, saved or copied something. */
+const STAR = 'commit-rewind-star';
+let starred = false;
+function firstStar() {
+  try { starred ||= !!sessionStorage.getItem(STAR); sessionStorage.setItem(STAR, '1'); } catch { /* storage is blocked, so it is once per visit */ }
+  return !starred && (starred = true);
+}
+const outLink = (href, textContent) => Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener', textContent });
 
 /** Cuts a very long name, for inside a sentence. */
 const clip = (name) => ([...name].length > 24 ? `${[...name].slice(0, 23).join('')}…` : name);
@@ -162,19 +172,22 @@ function slides(w, opts) {
     html: `<svg class="art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">${range(70).map((i) => `<circle cx="${i * 137.5 % 400}" cy="${i * 211.3 % 860}" r="${1 + i % 3}" fill="${[C.paper, C.pink, C.lime][i % 3]}"/>`).join('')}</svg>${up(0, 'h2', `There are eight builder types. This one is ${you('yours', 'theirs')}.`, 'text-align:center')}<div style="height:16px"></div><div class="persp"><div class="tarot">${tarot(w.type)}<div class="back guess" aria-hidden="true"><b></b></div></div></div><div style="height:16px"></div>${up(3.7, 'p', `${esc(you(w.type.line, w.type.about))}`, 'text-align:center')}${w.type.also ? up(5, 'p', `With a bit of ${esc(w.type.also)} in there too.`, 'text-align:center;color:var(--lime);margin-top:6px') : ''}`,
     frame: (t, el) => { const k = 1 - (1 - Math.min(1, t / 2.3)) ** 2; $('.guess b', el).textContent = `${types[(start + Math.floor(k * 15)) % types.length]}?`; } });
 
+  const friend = w.pair && (w.pair.name ? clip(w.pair.name) : 'your friend');
   list.push({ bg: C.ink, seconds: 0, mood: 2,
     html: `${opts.choose ? `<div class="pickone" role="group" aria-label="What to share">${[['all', 'All projects'], opts.open && ['open', 'Public only'], ['choose', 'Choose']].filter(Boolean).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === (opts.shown || 'all')}">${t}</button>`).join('')}</div>` : ''}<div class="cards"></div><div class="tint"><p class="which" aria-live="polite"></p><div class="colors" role="group" aria-label="Card colour"></div></div>
-      <div class="sharerow${opts.home && !opts.local ? ' second' : ''}"></div><div class="say"><p class="count${opts.friend ? ' ask' : ''}" role="status"></p><button type="button" class="soft" id="hide" hidden>Hide the name</button></div>${endButtons(opts)}
-      <div class="credit"><a href="${AUTHOR.url}" target="_blank" rel="noopener">Made by ${AUTHOR.name}</a><a href="${REPO}" target="_blank" rel="noopener" class="star">Star it on GitHub</a></div><div class="sheet"></div>`,
+      ${w.pair ? `<button type="button" class="btn" id="reply"><span class="cut">Send it back${friend.length > 18 ? '' : ` to ${esc(friend)}`}</span></button>` : ''}<div class="sharerow${w.pair || (opts.home && !opts.local) ? ' second' : ''}"></div><div class="say"><p class="count${opts.friend ? ' ask' : ''}" role="status"></p><button type="button" class="soft" id="hide" hidden>Hide the name</button></div>${endButtons(opts)}
+      <div class="credit"><a href="${AUTHOR.url}" target="_blank" rel="noopener">Made by ${AUTHOR.name}</a></div><div class="sheet"></div>`,
     enter: (el) => {
       const row = $('.sharerow', el);
       if (row.children.length) return;
       const lines = { all: opts.note, open: 'These cards only count your public projects.', choose: 'Your cards now show what you chose.' };
       const picker = cardPicker(el, { open: opts.open, choose: opts.chosen?.() }[opts.shown] || w, opts.friend), hide = $('#hide', el);
       let note = lines[opts.shown || 'all'];
-      const say = (m, link) => {
+      const say = (m, link, done) => {
         const line = $('.count', el), names = opts.hide && picker.names(), warning = names && (names.project ? `This card shows the private name “${clip(names.project)}”.` : names.said ? `“${names.word}” is only in your private commits.` : `“${names.word}” may come from a private name.`);
-        line.textContent = m || warning || note; if (link) line.append(' ', Object.assign(document.createElement('a'), { href: link.url, target: '_blank', rel: 'noopener', textContent: link.text }));
+        line.textContent = m || warning || note; if (link) line.append(' ', outLink(link.url, link.text));
+        if (done) opts.tally?.('share');
+        if (done && (!opts.home || opts.local) && firstStar()) { const star = Object.assign(document.createElement('span'), { className: 'thanks', textContent: 'Made by one person, free. A star helps others find it. ' }); const link = outLink(REPO, 'Star it on GitHub'); link.onclick = () => opts.tally?.('star'); star.append(link); line.append(star); }
         line.classList.toggle('warn', !m && !!warning); hide.hidden = !warning; hide.textContent = names?.said ? 'Hide the word' : 'Hide the name';
       };
       shareRow(row, opts.byName, say, opts.friend, picker); say(''); opts.end?.();
@@ -190,7 +203,13 @@ function slides(w, opts) {
         let sure = 0;
         forget.onclick = () => { if (sure) return opts.forget(); forget.textContent = 'Tap again to forget'; say('After that you have to sign in again to see it.'); sure = setTimeout(() => { sure = 0; forget.textContent = ask; }, 4000); };
       }
-      if (opts.badge) $('#badge', el).onclick = async () => { const code = badgeCode(picker.w, opts.byName); say(await copyText(code) ? 'Badge copied. Paste it into the README of your GitHub profile.' : 'Copying did not work here. Try it on a computer.'); };
+      if (opts.badge) $('#badge', el).onclick = async () => { const code = badgeCode(picker.w, opts.byName), ok = await copyText(code); say(ok ? 'Badge copied. Paste it into the README of your GitHub profile.' : 'Copying did not work here. Try it on a computer.', null, ok); };
+      // A phone hands the link to the chat with that friend. Elsewhere, or when that does not work, it is copied.
+      if (w.pair) $('#reply', el).onclick = async () => {
+        const url = typeLink(picker.w, opts.byName, true), named = url.includes('?u='), shows = `shows both types${named ? ' and leads to your public year' : ', no name or numbers'}`;
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) try { await navigator.share({ text: pairLine(w.type.name, w.pair.type), url }); return say(`Done. The link ${shows}.`, null, true); } catch (e) { if (e.name === 'AbortError' || e.name === 'InvalidStateError') return; }
+        const ok = await copyText(url); say(ok ? `Copied. Send it to ${friend}. It ${shows}.` : `Copying did not work here. The link is ${url}`, null, ok);
+      };
       // Typing in the list must not turn the page.
       $('.sheet', el).onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') $('#cancel', el)?.click(); };
     } });
@@ -215,7 +234,7 @@ const pauseIcon = (stopped) => `<svg width="24" height="24" viewBox="0 0 24 24" 
 const speaker = () => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" fill="currentColor" stroke-linejoin="round"/>${isMuted() ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M16 9q2.5 3 0 6M19 6.5q4.5 5.5 0 11"/>'}</svg>`;
 
 /** Shows the cover with a Start button. opts: { note: a line under the share buttons, friend: a visitor is watching someone else's year,
- * byName: this year can be opened with the username, home: where Make yours goes, local: made by the command line, badge: offer the profile badge, end: called when the last slide opens }
+ * byName: this year can be opened with the username, home: where Make yours goes, local: made by the command line, badge: offer the profile badge, end: called when the last slide opens, tally: counts a share or a tap on the star }
  * With private repos also: { open: the public projects only, choose and chosen: the year as somebody picked it, hide: takes a name or a word off, forget,
  * shown: which of those was on the cards before a reload, use: called when that changes } */
 export function play(stage, w, opts) {

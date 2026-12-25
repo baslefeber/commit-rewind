@@ -188,9 +188,12 @@ a.btn{display:grid;place-items:center;text-decoration:none}
 a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .act .quiet{background:#ffffff22;color:#fff}
 /* the height of the button, so the cards stay the same size when it comes and goes */
-.say{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}
+.say{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}
 .count{flex:1;font-size:13px;line-height:1.35;font-weight:500;opacity:.75;overflow-wrap:anywhere}
 .count a{color:inherit;font-weight:800;text-underline-offset:3px}
+.thanks{display:block;position:relative;margin-top:5px;padding-left:22px}
+.thanks a{white-space:nowrap}
+.thanks::before{content:"";position:absolute;left:0;top:1px;width:15px;height:15px;background:var(--yel);clip-path:polygon(50% 0,64% 34%,100% 36%,72% 59%,82% 95%,50% 75%,18% 95%,28% 59%,0 36%,36% 34%)}
 .count.warn{opacity:1;font-weight:700}
 .count.ask{opacity:1;font-size:16px;line-height:1.2;font-weight:800}
 .say .soft{flex:none;border-radius:99px;background:#fff;color:var(--ink)}
@@ -213,6 +216,8 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 #copied:empty{display:none}
 .plate .err{color:var(--pink)}
 .plate .err:empty{display:none}
+#reply{flex:none;margin-top:8px;padding:0 20px;font-weight:900}
+#reply .cut{display:block;padding:.06em 0 .12em}
 .sharerow{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:8px}
 .sharerow.phone{grid-template-columns:1fr 70px 74px}
 .sharerow [data-to=share]{background:var(--lime);color:var(--ink);border-radius:99px;font-size:19px;font-weight:900}
@@ -255,8 +260,6 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .foot .link{font-size:15px}
 .plate .inline{border:0;background:none;padding:0;font:inherit;color:var(--lime);text-decoration:underline;cursor:pointer}
 .credit{display:flex;justify-content:space-between;gap:12px;margin:2px 0 -18px}
-.credit .star{display:flex;align-items:center;gap:7px;opacity:1;font-size:14px;font-weight:800;text-decoration:none}
-.credit .star::before{content:"";width:20px;height:20px;background:var(--yel);clip-path:polygon(50% 0,64% 34%,100% 36%,72% 59%,82% 95%,50% 75%,18% 95%,28% 59%,0 36%,36% 34%)}
 .credit a{display:grid;place-items:center;min-height:44px;color:inherit;font-size:13px;font-weight:650;opacity:.8;text-underline-offset:4px}
 /* ChatGPT and Claude */
 #ai{display:grid;gap:8px}
@@ -280,5 +283,5 @@ section:has(>.sheet .plate){overflow:hidden}
 /* A phone on its side has no room for a list inside the panel, so the whole panel scrolls. */
 @container(max-height:500px){.sheet{top:calc(var(--st) + 56px);justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain}.sheet .plate{flex:none;margin-top:0}.sheet .repos{overflow:visible;flex:none}.sheet img{max-height:80cqh}}
 /* A small phone: the card is what it is all about, so the buttons around it give way. */
-@container(max-height:700px){.sharerow button{min-height:48px;grid-auto-flow:column;justify-content:center;gap:6px}.tint,.sharerow,.say{margin-top:4px}.act .text{min-height:32px}.credit{margin-bottom:-24px}}
+@container(max-height:700px){.cards{flex-basis:200px}#reply{min-height:48px;margin-top:4px}.sharerow button{min-height:48px;grid-auto-flow:column;justify-content:center;gap:6px}.tint,.sharerow,.say{margin-top:4px}.act .text{min-height:32px}.credit{margin-bottom:-24px}}
 section>.pickone button{min-height:42px;font-size:15px}
