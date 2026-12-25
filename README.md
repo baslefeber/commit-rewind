@@ -26,7 +26,7 @@ ChatGPT and Claude don't let other sites read your chats, so there is no real co
 
 ## Private repos
 
-On the first screen, tap "Private too" and sign in with GitHub. You pick the repos it may read, and it can never change them. Then you choose which project names to show.
+On the first screen, tap "Private too" and sign in with GitHub. You pick the repos it may read, and it can never change them. Then you choose which project names to show. On the last slide you can still switch the share cards to your public commits only.
 
 Rather not sign in? You can also run it on your own computer, so nothing leaves it.
 

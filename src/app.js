@@ -224,8 +224,12 @@ function projects(user, data, note) {
     const w = buildStats(kept.commits, { year, name: user, repoInfo: kept.repoInfo, hideWords: kept.hideWords });
     w.chats = chats && chatStats(chats, year, kept.hideWords);
     w.talks = talkTopics(talks, kept.hideWords);
+    // The same year without the private repos, so people can choose on the last slide which of the two they share.
+    const seen = kept.commits.filter((c) => !kept.repoInfo[c.repo].private);
+    const open = seen.length && seen.length < kept.commits.length ? buildStats(seen, { year, name: user, repoInfo: Object.fromEntries(Object.entries(kept.repoInfo).filter(([, r]) => !r.private)), hideWords: kept.hideWords }) : null;
+    if (open) open.talks = w.talks;
     // The link is the plain site: nobody else can open this story, and it should not say whose it is.
-    play(stage, w, { link: SITE, note: 'Counted from the repos you picked and your public commits.', friend: false, home: null });
+    play(stage, w, { open, link: SITE, note: 'Counted from the repos you picked and your public commits.', friend: false, home: null });
   };
   refresh();
 }

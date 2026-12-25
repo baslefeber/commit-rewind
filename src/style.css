@@ -167,6 +167,7 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .pickone{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:99px;background:#ffffff1c}
 .pickone button{min-height:46px;border:0;border-radius:99px;background:none;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
 .pickone [aria-pressed=true]{background:#fff;color:var(--ink)}
+.pickone + .cards{margin-top:10px}
 .btn:disabled{opacity:.6;cursor:default}
 .plate a.btn{padding:0 24px}
 .plate.tall{margin-top:calc(var(--st) + 30px);margin-bottom:calc(var(--sb) + 20px);padding:22px 18px 12px;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px}

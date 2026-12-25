@@ -33,7 +33,7 @@ const ICON = {
 };
 
 /** Fills row with the four buttons. link is what a shared post points to, picker holds the card that is chosen. */
-export function shareRow(row, w, link, say, friend, picker) {
+export function shareRow(row, link, say, friend, picker) {
   row.innerHTML = [['instagram', 'Instagram'], ['x', 'X'], ['linkedin', 'LinkedIn'], ['save', 'Save']].map(([k, n]) => `<button data-to="${k}">${ICON[k]}<span>${n}</span></button>`).join('');
   // Made ahead of time: phones only open the share sheet straight after a tap, with no waiting in between.
   let blob, busy = 0;
@@ -44,20 +44,20 @@ export function shareRow(row, w, link, say, friend, picker) {
   picker.onchange = draw; draw();
   const save = () => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `rewind-${w.year}.png`; a.click();
+    a.href = URL.createObjectURL(blob); a.download = `rewind-${picker.w.year}.png`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
   row.onclick = async (e) => {
     const to = e.target.closest('button')?.dataset.to;
     if (!to) return;
-    if (to === 'x') { open(`https://x.com/intent/post?text=${encodeURIComponent(shareText(w, friend))}&url=${encodeURIComponent(link)}`, '_blank', 'noopener'); return say(nextStep(to)); }
+    if (to === 'x') { open(`https://x.com/intent/post?text=${encodeURIComponent(shareText(picker.w, friend))}&url=${encodeURIComponent(link)}`, '_blank', 'noopener'); return say(nextStep(to)); }
     if (to === 'linkedin') { open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`, '_blank', 'noopener'); return say(nextStep(to)); }
     if (!blob && !busy) draw();
     if (!blob) return say('The image is almost ready. Tap again in a second.');
     if (to === 'save') { save(); return say(nextStep(to, friend)); }
     // Instagram has no share link for websites. On a phone the share sheet can hand it the image, on a computer it has to be a file.
-    const file = new File([blob], `rewind-${w.year}.png`, { type: 'image/png' });
-    const data = sheetData(file, shareText(w, friend), link, (d) => !!navigator.canShare?.(d));
+    const file = new File([blob], `rewind-${picker.w.year}.png`, { type: 'image/png' });
+    const data = sheetData(file, shareText(picker.w, friend), link, (d) => !!navigator.canShare?.(d));
     if (data) {
       try { await navigator.share(data); return say(nextStep(to, friend)); } catch (err) { if (err.name === 'AbortError') return; }
     }

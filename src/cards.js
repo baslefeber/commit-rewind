@@ -124,22 +124,20 @@ export async function drawCard(design, theme, w, friend, scale) {
   return cv;
 }
 
-/** Fills the last slide with the cards. image() gives the chosen one in full size, onchange runs when the choice changes. */
+/** Fills the last slide with the cards. image() gives the chosen one in full size, onchange runs when the choice changes, use(year) shows another year of numbers in the same design and colour. */
 export function cardPicker(el, w, friend) {
   const row = el.querySelector('.cards'), colors = el.querySelector('.colors');
-  const items = DESIGNS.filter((d) => !d.fits || d.fits(w)).map((design) => ({ design, theme: design.theme }));
-  const picker = { onchange() {}, image: async () => { const cv = await drawCard(items[now].design, items[now].theme, w, friend, 1); return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('The image could not be made.'))), 'image/png')); } };
+  let items = [], cards = [];
+  const picker = { w, onchange() {}, use(year) { fill(year); picker.onchange(); }, image: async () => { const cv = await drawCard(items[now].design, items[now].theme, picker.w, friend, 1); return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('The image could not be made.'))), 'image/png')); } };
   let now = 0, timer;
   row.tabIndex = 0; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Pick a card to share');
-  row.innerHTML = items.map(({ design }, i) => `<button type="button" aria-label="${design.name}, card ${i + 1} of ${items.length}"></button>`).join('');
   colors.innerHTML = THEMES.map(([name, bg], i) => `<button type="button" data-c="${i}" aria-label="${name}" style="--c:${bg}"></button>`).join('');
-  const cards = [...row.children];
-  const paint = async (i) => { const { design, theme } = items[i]; try { const cv = await drawCard(design, theme, w, friend, 0.5); if (items[i].theme === theme) cards[i].replaceChildren(cv); } catch { /* the full size try tells about it */ } };
+  const paint = async (i) => { const item = items[i], { design, theme } = item, card = cards[i]; try { const cv = await drawCard(design, theme, picker.w, friend, 0.5); if (item.theme === theme) card.replaceChildren(cv); } catch { /* the full size try tells about it */ } };
   const mark = () => {
     cards.forEach((c, i) => c.setAttribute('aria-pressed', i === now));
     [...colors.children].forEach((c, i) => c.setAttribute('aria-pressed', i === items[now].theme));
   };
-  const show = (i) => row.scrollTo({ left: cards[i].offsetLeft - (row.clientWidth - cards[i].offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const show = (i, jump) => row.scrollTo({ left: cards[i].offsetLeft - (row.clientWidth - cards[i].offsetWidth) / 2, behavior: jump || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   row.onscroll = () => {
     const mid = row.scrollLeft + row.clientWidth / 2;
     const near = cards.reduce((best, c, i) => (Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) < Math.abs(cards[best].offsetLeft + cards[best].offsetWidth / 2 - mid) ? i : best), 0);
@@ -149,6 +147,16 @@ export function cardPicker(el, w, friend) {
   row.onclick = (e) => { const i = cards.indexOf(e.target.closest('button')); if (i >= 0) show(i); };
   row.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); show(Math.max(0, Math.min(items.length - 1, now + d))); } };
   colors.onclick = (e) => { const c = e.target.closest('button')?.dataset.c; if (c) { items[now].theme = Number(c); mark(); paint(now); picker.onchange(); } };
-  mark(); (async () => { for (const i of items.keys()) await paint(i); })();
+  const fill = (year) => {
+    const before = items, chosen = items[now]?.design;
+    picker.w = year; clearTimeout(timer);
+    items = DESIGNS.filter((d) => !d.fits || d.fits(year)).map((design) => before.find((x) => x.design === design) || { design, theme: design.theme });
+    row.innerHTML = items.map(({ design }, i) => `<button type="button" aria-label="${design.name}, card ${i + 1} of ${items.length}"></button>`).join('');
+    cards = [...row.children]; now = Math.max(0, items.findIndex((x) => x.design === chosen));
+    mark(); show(now, true);
+    const mine = items;
+    (async () => { for (const i of mine.keys()) if (mine === items) await paint(i); })();
+  };
+  fill(w);
   return picker;
 }

@@ -121,10 +121,22 @@ function slides(w, opts) {
     html: `<svg class="art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">${range(70).map((i) => `<circle cx="${i * 137.5 % 400}" cy="${i * 211.3 % 860}" r="${1 + i % 3}" fill="${[C.paper, C.pink, C.lime][i % 3]}"/>`).join('')}</svg>${up(0, 'h2', `${you('Your', 'Their')} ${w.year} builder type`, 'text-align:center')}<div style="height:16px"></div><div class="persp"><div class="tarot">${tarot(w.type)}</div></div><div style="height:16px"></div>${up(2.4, 'p', esc(you(w.type.line, w.type.about)), 'text-align:center')}` });
 
   list.push({ bg: C.ink, seconds: 0, mood: 2,
-    html: `<div class="cards"></div><div class="colors" role="group" aria-label="Card colour"></div>
+    html: `${opts.open ? '<div class="pickone" role="group" aria-label="What to share"><button type="button" aria-pressed="true">Private included</button><button type="button" data-open="1" aria-pressed="false">Public only</button></div>' : ''}<div class="cards"></div><div class="colors" role="group" aria-label="Card colour"></div>
       <div class="sharerow"></div><p class="count" role="status">${esc(opts.note)}</p><div class="act" style="margin-top:8px">${endButtons(opts)}</div>
       <div class="credit"><a href="${AUTHOR.url}" target="_blank" rel="noopener">Made by ${AUTHOR.name}</a><a href="${REPO}" target="_blank" rel="noopener">Star it on GitHub</a></div>`,
-    enter: (el) => { const row = $('.sharerow', el); if (!row.children.length) shareRow(row, w, opts.link, (m) => ($('.count', el).textContent = m), opts.friend, cardPicker(el, w, opts.friend)); } });
+    enter: (el) => {
+      const row = $('.sharerow', el);
+      if (row.children.length) return;
+      const picker = cardPicker(el, w, opts.friend);
+      shareRow(row, opts.link, (m) => ($('.count', el).textContent = m), opts.friend, picker);
+      if (opts.open) $('.pickone', el).onclick = (e) => {
+        const to = e.target.closest('button');
+        if (!to || to.getAttribute('aria-pressed') === 'true') return;
+        $$('.pickone button', el).forEach((x) => x.setAttribute('aria-pressed', x === to));
+        $('.count', el).textContent = to.dataset.open ? 'These cards only count your public commits.' : opts.note;
+        picker.use(to.dataset.open ? opts.open : w);
+      };
+    } });
   return list;
 }
 
