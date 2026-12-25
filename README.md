@@ -4,13 +4,13 @@ Your year in commits, as a story you can tap through and share. Made for phones,
 
 ## [▶ Open Commit Rewind](https://baslefeber.github.io/commit-rewind/)
 
-**Nothing to download or install.** Open the website, type your GitHub username, tap through your year. Or [see the demo](https://baslefeber.github.io/commit-rewind/?demo) first.
+**Nothing to download or install.** Open the website, sign in with GitHub to count your private repos too, or just type your username for the public ones. Or [see the demo](https://baslefeber.github.io/commit-rewind/?demo) first.
 
 [![Four slides from the demo](screenshot.png)](https://baslefeber.github.io/commit-rewind/)
 
-You get your commit count, top projects, top languages, a month by month race between your projects, your busiest hour, your biggest days, the word you repeat most, your longest break and a builder type. The last slide has up to nine cards to share, like your builder type, a nutrition label of your year and a city with a tower per project. Each comes in six colours.
+You get your commit count, your languages, your busiest hour and day, your new repos, your top project, a month by month race between your projects, the word you repeat most, your longest break, the projects that are still waiting for you and a builder type. The last slide has up to nine cards to share, like your builder type, a nutrition label of your year and a city with a tower per project. Each comes in six colours.
 
-The link you share opens your year for your friends. They read it as yours ("This was octocat's 2026"), and the last slide has a Make yours button that takes them to the username form.
+Copy link gives you a link to the page about your builder type, where friends can start their own. What it says about you depends on how you made your year, see [what a link reveals](#what-a-link-reveals). Copy profile badge gives you a small picture of your type for the README of your GitHub profile.
 
 ## What it can read
 
@@ -20,13 +20,15 @@ The link you share opens your year for your friends. They read it as yours ("Thi
 | GitHub, private too | Tap "Sign in with GitHub" | The repos you pick, read-only, plus your public commits |
 | Any git repo | Run it on your computer | Private repos too, from GitHub, GitLab or anywhere else |
 | ChatGPT or Claude | Tap its button, send the question, paste the answer back, it's optional | The five topics in the answer you paste |
-| ChatGPT or Claude export | Add your data export instead | How many chats, when, and one word from the titles |
+| ChatGPT or Claude export | Add your data export instead | How many chats, how long and when. Titles and messages are dropped right away |
 
 ChatGPT and Claude don't let other sites read your chats, so there is no real connect button. The website opens them with a question filled in, and you bring the answer back. It is what the assistant remembers, not a count. For exact numbers, ask for an export of your data in their settings.
 
 ## Private repos
 
-On the first screen, tap "Sign in with GitHub". You pick the repos it may read, and it can never change them. Your year starts right away, with your real project names. Only you see it. On the last slide, before you share, you can switch the cards to your public projects only, leave projects out, rename them or hide private names.
+On the first screen, tap "Sign in with GitHub". GitHub first asks you to sign in, and the first time also which repos it may read. It can never change them. Your year starts right away, with your real project names. Only you see it. On the last slide, before you share, you can switch the cards to your public projects only, leave projects out, rename them or hide private names. A card says it when it shows a private name, or a word that is only in your private commits, with a button to hide it right there. Once a private name is hidden, the most used word no longer comes from what that project's commits say. If you picked too few repos, "Pick other repos" under Choose brings you back to GitHub's list.
+
+Phones like to reload a tab after you have been in another app, so your year stays in that tab, with the project names and commit messages in it. It is gone when you tap "Forget this year" or close the tab, unless your browser reopens that tab within two hours. After that the page drops it. The token is not kept.
 
 Rather not sign in? You can also run it on your own computer, so nothing leaves it.
 
@@ -67,23 +69,32 @@ Two repos with the same `name` are counted as one project.
 
 ## Privacy
 
-There is no tracking and nothing is stored on a server. The website talks to the GitHub API and loads a font from Google Fonts. The page from the command line loads that font too when you open it. Chat exports and pasted answers are read on your device and never uploaded.
+There is no tracking and nothing is stored on a server. Public commits stay in the browser tab too, and are used again for ten minutes, so a second try does not start all over. The website talks to the GitHub API and loads a font from Google Fonts. The page from the command line loads that font too when you open it. Chat exports and pasted answers are read on your device and never uploaded.
 
 If you sign in for private repos:
 
 - It can read the repos you pick and can't change anything. The page asks GitHub for your commits, not for your files.
 - One small function swaps GitHub's sign-in code for a token, because GitHub wants a secret for that step. It stores and logs nothing. The code is in `server/index.ts`.
-- The token stays in your browser tab and is dropped as soon as your commits are in.
-- One card, Project of the year, shows a real project name, also when that project is private, until you change that on the last slide. Your username is on every card unless you turn it off there. The card with ChatGPT and Claude topics shows what you filled in. Look at the card before you share it.
-- The link you share is the plain site address. Only the image and the text of your post hold your numbers, with the names you chose.
+- The token stays in your browser tab and is dropped as soon as your commits are in. When GitHub stops halfway, it stays until you choose to try the rest again or go on. A tab that is closed before that and reopened later drops it after 15 minutes.
+- One card, Project of the year, shows a real project name, also when that project is private, until you change that on the last slide. Two cards show your most used word, which can come from a private project. Your username is on every card unless you turn it off there, and then a project that has your username in its name is not printed either. The card with ChatGPT and Claude topics shows what you filled in. Look at the card before you share it.
+
+### What a link reveals
+
+| Your year | The link you copy | What somebody can see with it |
+| --- | --- | --- |
+| Made with a username | `/type/night-owl/?u=robin&year=2026` | Your username, the year and your builder type. "See robin's year" opens the whole story of your public commits, with the names of your public repos. When many of those are in UTC, a friend sees nothing about hours, because only your own device knows your clock |
+| Signed in with GitHub | `/type/night-owl/` | A builder type, nothing else. No username, no numbers, no project names. Your story cannot be opened by anybody else |
+| From the command line | `/type/night-owl/` | The same, a builder type and nothing else |
+
+The X and LinkedIn buttons use the same link, and the profile badge does too. Anybody can type any name into such an address, so the link is not proof of a type. Everything on the card itself is in the picture, so look at that before you share it.
 
 The page from the command line has your project names and counts in it, but no commit messages apart from your most used word. Check the names before you share it, and use `--hide-names`, `hide` or `name` for anything private.
 
 ## Good to know
 
-- GitHub search gives at most 1,000 commits. If you have more public commits, the website uses your latest ones and shows GitHub's total. GitHub counts a commit again in every copy of a repo, so with copies around the total is an estimate (`~3,200`) or a minimum (`800+`).
+- GitHub search gives at most 1,000 commits. If you have more public commits, the website uses your latest ones and the total is an estimate (`~3,200`), because GitHub counts a commit again in every copy of a repo. With private repos added, or when GitHub stops halfway, it is a minimum (`800+`). Merges are left out.
 - GitHub search only looks at default branches, and allows a few lookups per minute.
-- On a phone, Share opens your share sheet with only the image, because some apps drop it when text comes along. The address is on the card.
+- On a phone, Share image opens your share sheet with only the image, because some apps drop it when text comes along. The address is on the card, and Copy link gives you one that people can tap. Save shows the finished card, so you can press and hold it to save it to your photos.
 - On a computer, the X and LinkedIn buttons copy the image before they open the site, so you can paste it into your post. If your browser does not allow that, the image is saved instead.
 - Instagram gets 1080 x 1920, the size of a story. X and LinkedIn get the middle 1080 x 1350, because a tall image is cut off or tiny there. If you change a card, keep everything to read between 340 and 1600 from the top.
 
@@ -98,10 +109,11 @@ The page from the command line has your project names and counts in it, but no c
 No build step and no dependencies.
 
 ```sh
-npm start   # http://localhost:8080
+npm start       # http://localhost:8080
 npm test
+npm run pages   # after a change to the builder types, add -- --images for the link previews
 ```
 
-To host your own copy, change `SITE`, `REPO` and `AUTHOR` in `src/share.js`, the command in `src/links.js`, and the links in `src/app.js` and `index.html`.
+To host your own copy, change `SITE`, `REPO` and `AUTHOR` in `src/share.js`, the command in `src/links.js`, and the links in `src/app.js` and `index.html`. Then run `npm run pages -- --images`, which needs Playwright. A new file in `src` also needs a line in `index.html`.
 
 MIT licensed. Not connected to GitHub, OpenAI or Anthropic.

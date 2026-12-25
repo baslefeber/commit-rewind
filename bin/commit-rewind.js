@@ -7,6 +7,7 @@ import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { chatStats, readExport } from '../src/chats.js';
+import { defaultYear } from '../src/links.js';
 import { applyChoices } from '../src/private.js';
 import { buildStats } from '../src/stats.js';
 
@@ -19,7 +20,7 @@ const HELP = `commit-rewind [folder ...]
 Looks for git repos in the folders you give it (default: this folder) and
 writes your year to rewind-<year>.html.
 
-  --year <year>     which year (default: this year, or last year in January)
+  --year <year>     which year (default: this year, or last year until the end of March)
   --author <email>  count this email too, repeat for more (default: your git user.email)
   --name <name>     the name on the cover (default: your git user.name)
   --config <file>   rename projects, sort them by topic, add side quests, see the readme
@@ -75,14 +76,14 @@ function page(w) {
   const json = JSON.stringify(w).replace(/</g, '\\u003c');
   return readFileSync(join(root, 'index.html'), 'utf8')
     .replace('<link rel="stylesheet" href="src/style.css">', () => `<style>\n${read('style.css')}</style>`)
-    .replace(/<meta property="og:.*\n/g, '').replace(/<meta name="twitter.*\n/g, '')
-    .replace('<script type="module" src="src/app.js"></script>', () => `<script type="module">\n${code}\nconst w = ${json};\nplay(document.getElementById('stage'), w, { link: SITE, home: SITE, local: true, note: 'Counted from local git history, merges left out.' });\n</script>`);
+    .replace(/<title>.*/, `<title>Commit Rewind ${w.year}</title>`).replace(/<(meta property="og:|meta name="(twitter|description)|link rel="(canonical|modulepreload)).*\n/g, '')
+    .replace('<script type="module" src="src/app.js"></script>', () => `<script type="module">\n${code}\nconst w = ${json};\nplay(document.getElementById('stage'), w, { home: SITE, local: true, badge: true, note: 'Counted from local git history, merges left out.' });\n</script>`);
 }
 
 async function main() {
   const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { year: { type: 'string' }, author: { type: 'string', multiple: true }, name: { type: 'string' }, config: { type: 'string' }, chats: { type: 'string' }, 'hide-names': { type: 'boolean' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   if (o.help) return console.log(HELP);
-  const now = new Date(), year = Number(o.year || now.getFullYear() - (now.getMonth() === 0 ? 1 : 0));
+  const now = new Date(), year = Number(o.year || defaultYear(now));
   const fromGit = (key) => run('git', ['config', key]).then((r) => r.stdout.trim(), () => '');
   const emails = new Set([...(o.author || []), await fromGit('user.email')].filter(Boolean).map((e) => e.toLowerCase()));
   if (!emails.size) throw new Error('Git does not know your email. Pass it with --author you@example.com');
@@ -115,7 +116,7 @@ async function main() {
   const kept = applyChoices({ commits, repoInfo: info }, choices);
   const w = buildStats(kept.commits, { year, name: String(o.name || config.name || await fromGit('user.name') || 'You'), repoInfo: kept.repoInfo, hideWords: kept.hideWords, sideQuests });
   if (!w) throw new Error(`No commits in ${year} by ${[...emails].join(', ')}. Used another email? Add it with --author.`);
-  if (o.chats) { const blob = await openAsBlob(o.chats); w.chats = chatStats(await readExport(new File([blob], basename(o.chats))), year, kept.hideWords); }
+  if (o.chats) { const blob = await openAsBlob(o.chats); w.chats = chatStats(await readExport(new File([blob], basename(o.chats))), year); }
   const out = resolve(o.out || `rewind-${year}.html`);
   writeFileSync(out, page(w));
   console.log(`${w.total} ${w.total === 1 ? 'commit' : 'commits'} in ${w.repos} ${w.repos === 1 ? 'repo' : 'repos'}. Open this in your browser:\n${out}`);

@@ -1,7 +1,7 @@
 // Optional: what somebody talked about with ChatGPT or Claude. Either the assistant answers a question about it and the
 // answer is pasted here, or a data export is opened. Both are read on this device and go nowhere.
 
-import { givesAway } from './stats.js';
+import { fromPrivate, givesAway, tellingWords } from './stats.js';
 
 /** Lists a zip's entries and unpacks the ones whose name matches. Enough zip for these exports, without a dependency. */
 export async function unzip(blob, match) {
@@ -28,13 +28,13 @@ export async function unzip(blob, match) {
 
 const isExport = (name) => /(^|\/)conversations[^/]*\.json$/i.test(name);
 
-/** @returns [{ source, title, started: Date, asked: number }], asked being the messages the person sent themselves */
+/** @returns [{ source, started: Date, asked: number }], asked being the messages the person sent themselves */
 export function parseChats(json) {
   const list = Array.isArray(json) ? json : json?.conversations;
   if (!Array.isArray(list)) throw new Error('That does not look like a ChatGPT or Claude export.');
   return list.flatMap((c) => {
-    if (c?.mapping) return [{ source: 'ChatGPT', title: String(c.title || ''), started: new Date(c.create_time * 1000), asked: Object.values(c.mapping).filter((n) => n?.message?.author?.role === 'user').length }];
-    if (Array.isArray(c?.chat_messages)) return [{ source: 'Claude', title: String(c.name || ''), started: new Date(c.created_at), asked: c.chat_messages.filter((m) => m.sender === 'human').length }];
+    if (c?.mapping) return [{ source: 'ChatGPT', started: new Date(c.create_time * 1000), asked: Object.values(c.mapping).filter((n) => n?.message?.author?.role === 'user').length }];
+    if (Array.isArray(c?.chat_messages)) return [{ source: 'Claude', started: new Date(c.created_at), asked: c.chat_messages.filter((m) => m.sender === 'human').length }];
     return [];
   });
 }
@@ -45,25 +45,18 @@ export async function readExport(file) {
   return texts.flatMap((t) => { let j; try { j = JSON.parse(t); } catch { throw new Error('That file could not be read as JSON.'); } return parseChats(j); });
 }
 
-const STOP = new Set('the and for with from into how what why when can does your you are not chat new using use about help create make fix add get vs untitled request question explanation overview guide explained een het van voor und der die das les des pour'.split(' '));
-
-/** Only counts and one word from the titles are kept. No title or message ends up in the page. */
-export function chatStats(chats, year, hideWords = []) {
+/** Only counts are kept. No title or message ends up in the page or in the tab. */
+export function chatStats(chats, year) {
   const mine = chats.filter((c) => c.started.getFullYear() === year && c.asked > 0);
   if (!mine.length) return null;
-  const hours = Array(24).fill(0), words = new Map();
-  for (const c of mine) {
-    hours[c.started.getHours()]++;
-    for (const w of new Set(c.title.normalize('NFC').toLowerCase().match(/\p{L}{3,}/gu) || [])) if (!STOP.has(w)) words.set(w, (words.get(w) || 0) + 1);
-  }
-  const top = [...words].sort((a, b) => b[1] - a[1]).find(([word]) => !givesAway(word, hideWords));
+  const hours = Array(24).fill(0);
+  for (const c of mine) hours[c.started.getHours()]++;
   return {
     chats: mine.length,
     asked: mine.reduce((n, c) => n + c.asked, 0),
     longest: Math.max(...mine.map((c) => c.asked)),
     sources: [...new Set(mine.map((c) => c.source))],
     peakHour: hours.indexOf(Math.max(...hours)),
-    topic: top && top[1] > 1 ? { word: top[0], count: top[1] } : null,
   };
 }
 
@@ -91,10 +84,15 @@ export function parseAnswer(answer) {
   return topics;
 }
 
-/** talks is { ChatGPT: topics, Claude: topics }. Topics that name something the person hid are dropped. */
-export function talkTopics(talks, hideWords = []) {
-  const safe = Object.entries(talks).map(([source, list]) => [source, list.filter((t) => !(`${t.title} ${t.text}`.normalize('NFC').toLowerCase().match(/\p{L}{3,}/gu) || []).some((word) => givesAway(word, hideWords)))]).filter(([, list]) => list.length);
+/**
+ * talks is { ChatGPT: topics, Claude: topics }. Topics that name something the person hid are dropped.
+ * secret is a word that may come from a private name that is still on screen. info is the repoInfo of the year.
+ */
+export function talkTopics(talks, hideWords = [], info = {}, user = '') {
+  const words = (t) => tellingWords(`${t.title} ${t.text}`);
+  const safe = Object.entries(talks).map(([source, list]) => [source, list.filter((t) => !words(t).some((word) => givesAway(word, hideWords)))]).filter(([, list]) => list.length);
   const topics = [];
   for (let i = 0; i < 5; i++) for (const [, list] of safe) if (list[i] && topics.length < 5) topics.push(list[i]);
-  return topics.length ? { sources: safe.map(([source]) => source), topics } : null;
+  const secret = topics.flatMap(words).find((word) => word.length > 3 && fromPrivate(word, info, user)); // a short word like app is in too many names
+  return topics.length ? { sources: safe.map(([source]) => source), topics, ...(secret && { secret }) } : null;
 }

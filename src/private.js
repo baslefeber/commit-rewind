@@ -1,11 +1,14 @@
 // Optional sign-in, for people who want their private repos in the story.
 // The GitHub App may only read, and only the repos the person picks. The token lives in this tab and is dropped after use.
-const API = 'https://api.github.com';
+import { ask, localIso } from './github.js';
+import { fromPrivate, wordsIn } from './stats.js';
+
 const KEY = 'commit-rewind-signin';
 
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const random = () => b64(crypto.getRandomValues(new Uint8Array(32)));
-const store = { get: () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch { return {}; } }, set: (v) => sessionStorage.setItem(KEY, JSON.stringify(v)), clear: () => { try { sessionStorage.removeItem(KEY); } catch { /* storage is blocked, so nothing was kept */ } } };
+const FRESH = 15 * 6e4, KEPT = 120 * 6e4; // a browser may bring a closed tab back, so what is in it gets too old: the token after 15 minutes, the year after two hours
+const store = { get: () => { try { const v = JSON.parse(sessionStorage.getItem(KEY)) || {}; if (!v.token || Date.now() - v.at < FRESH) return v; store.clear(); } catch { /* storage is blocked */ } return {}; }, set: (v) => sessionStorage.setItem(KEY, JSON.stringify({ ...v, at: Date.now() })), clear: () => { try { sessionStorage.removeItem(KEY); } catch { /* storage is blocked, so nothing was kept */ } } };
 
 /** config: { clientId, slug, exchange }, exchange being the address of server/index.ts */
 export async function signIn(config, year) {
@@ -25,9 +28,9 @@ export async function finishSignIn(config, params = new URLSearchParams(location
   if (saved.token && (saved.picking || params.has('code') || params.has('setup_action'))) return { token: saved.token, year: saved.year, ...(saved.picking && { picking: true }) };
   if (params.has('code') && params.has('state')) {
     if (!saved.state || params.get('state') !== saved.state) { store.clear(); throw new Error('That sign-in was not started in this tab. Try again.'); }
-    const res = await fetch(config.exchange, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: params.get('code'), verifier: saved.verifier }) });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.token) { store.clear(); throw new Error('GitHub did not accept the sign-in. Try again.'); }
+    const body = JSON.stringify({ code: params.get('code'), verifier: saved.verifier });
+    const data = await ask(config.exchange, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch((e) => { if (e.status) return null; store.clear(); throw e; });
+    if (!data?.token) { store.clear(); throw new Error('GitHub did not accept the sign-in. Try again.'); }
     store.set({ token: data.token, year: saved.year });
     return { token: data.token, year: saved.year };
   }
@@ -37,74 +40,85 @@ export async function finishSignIn(config, params = new URLSearchParams(location
 /** Remembers that somebody is off to GitHub to pick repos, so any way back to this page carries on from there. */
 export const startPicking = () => store.set({ ...store.get(), picking: true });
 export const isPicking = () => { const s = store.get(); return !!(s.token && s.picking); };
+/** For somebody who goes back to GitHub for more repos. The way back then signs in by itself, which a link from somebody else never does. */
+export const startAgain = () => store.set({ again: true });
+export const startedHere = () => { const s = store.get(); return !!(s.state || s.again); };
 
 /** Whether GitHub has repos for us by now. A hiccup counts as not yet, an expired sign-in does not. */
 export async function hasRepos(token) {
-  const res = await fetch(`${API}/user/installations?per_page=1`, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` } }).catch(() => null);
-  if (res?.status === 401) throw new Error('Your sign-in expired. Sign in again.');
-  return !!res?.ok && (await res.json()).installations?.length > 0;
+  try { return (await ask('/user/installations?per_page=1', { token, tries: 1, cache: 'no-store' })).installations?.length > 0; } catch (e) { if (e.status === 401) throw e; return false; }
 }
 
 export const signOut = () => store.clear();
 
-const pad = (n) => String(n).padStart(2, '0');
-/** This endpoint answers in UTC, so the hours are put on the clock of the person watching. */
-export function localIso(iso) {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-
-/** @returns null when the person has not picked any repos yet, so the page can send them to installUrl */
-export async function fetchPrivate(token, year, onProgress = () => {}) {
-  const get = async (path) => {
-    const res = await fetch(API + path, { headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` } });
-    if (res.status === 409) return []; // an empty repo
-    if (res.status === 401) throw new Error('Your sign-in expired. Sign in again.');
-    if (!res.ok) throw Object.assign(new Error(`GitHub answered with an error (${res.status}). Try again in a bit.`), { status: res.status });
-    return res.json();
-  };
+/**
+ * Reads the picked repos. One that fails does not take the rest down, and before (an earlier result) carries on with what was left.
+ * @returns null when the person has not picked any repos yet, so the page can send them to installUrl. Otherwise { user, commits, repoInfo,
+ * repos: how many there are to read, skipped: names of all that could not be read, left: the ones among them worth another try, stopped: why, as an error }
+ */
+export async function fetchPrivate(token, year, onProgress = () => {}, before = null) {
+  const get = (path) => ask(path, { token, tries: 3 }).catch((e) => { if (e.status === 409) return []; throw e; }); // 409 is an empty repo
   const all = async (path, pick = (x) => x) => {
     const out = [];
     for (let n = 1; ; n++) { const page = pick(await get(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${n}`)); out.push(...page); if (page.length < 100) return out; }
   };
-  const [me, installs] = await Promise.all([get('/user'), all('/user/installations', (x) => x.installations || [])]);
-  if (!installs.length) return null;
-  const found = (await Promise.all(installs.map((i) => all(`/user/installations/${i.id}/repositories`, (x) => x.repositories || [])))).flat();
-  const repos = [...new Map(found.map((r) => [r.full_name, r])).values()].filter((r) => r.pushed_at >= `${year}-01-01`);
+  const refused = (e) => !!e.status && !e.limited && e.status !== 401 && e.status < 500; // asking again will not help
+  let { user, queue, skipped } = before ? { user: before.user, queue: [...before.left], skipped: before.skipped.filter((n) => !before.left.some((r) => r.full_name === n)) } : { skipped: [] };
+  if (!before) {
+    const [me, installs] = await Promise.all([get('/user'), all('/user/installations', (x) => x.installations || [])]);
+    if (!installs.length) return null;
+    const lists = await Promise.all(installs.map((i) => all(`/user/installations/${i.id}/repositories`, (x) => x.repositories || []).catch((e) => { if (!refused(e)) throw e; skipped.push(`${i.account?.login}/*`); return []; })));
+    user = me.login;
+    queue = [...new Map(lists.flat().map((r) => [r.full_name, r])).values()].filter((r) => r.pushed_at >= `${year}-01-01`);
+  }
   const since = new Date(year, 0, 1).toISOString(), until = new Date(year + 1, 0, 1).toISOString();
-  const commits = [], repoInfo = {}, skipped = [], seen = new Set();
-  const queue = [...repos];
+  const commits = [...(before?.commits || [])], repoInfo = { ...before?.repoInfo }, left = [], seen = new Set(commits.map((c) => c.sha));
+  const repos = before?.repos ?? queue.length;
+  let stopped = null, failed = 0, done = false; // failed: how many in a row
   await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let r; (r = queue.shift());) {
+    for (let r; !done && (r = queue.shift());) {
       try {
-        const list = await all(`/repos/${r.full_name}/commits?author=${encodeURIComponent(me.login)}&since=${since}&until=${until}`);
+        const list = await all(`/repos/${r.full_name}/commits?author=${encodeURIComponent(user)}&since=${since}&until=${until}`);
         const mine = list.filter((c) => c.parents.length < 2 && !seen.has(c.sha));
         mine.forEach((c) => { seen.add(c.sha); commits.push({ sha: c.sha, repo: r.full_name, date: localIso(c.commit.author.date), subject: c.commit.message.split('\n')[0] }); });
-        if (mine.length) repoInfo[r.full_name] = { language: r.language, private: r.private, created: !r.fork && r.owner.login === me.login ? localIso(r.created_at) : null };
-      } catch (e) { if (e.status === undefined) throw e; skipped.push(r.full_name); }
+        if (mine.length) repoInfo[r.full_name] = { language: r.language, private: r.private, created: !r.fork && r.owner.login === user ? localIso(r.created_at) : null };
+        failed = 0;
+      } catch (e) {
+        if (e.status === 401) throw e;
+        if (refused(e)) skipped.push(r.full_name);
+        else { left.push(r); if (!stopped?.limited) stopped = e; done ||= !!e.limited || ++failed >= 6; } // no use in going on when GitHub is closed for now
+      }
       onProgress(commits.length);
     }
   }));
-  return { user: me.login, commits, repoInfo, skipped };
+  left.push(...queue);
+  return { user, commits, repoInfo, repos, left, stopped, skipped: [...skipped, ...left.map((r) => r.full_name)] };
 }
 
-/** Adds the public commits that the picked repos do not cover. pub comes from fetchCommits, or is null when that failed. */
+/**
+ * Adds the public commits that the picked repos do not cover. pub comes from fetchCommits, or is null when that failed.
+ * recent is only there when older public commits are missing: how many of the latest ones GitHub gave.
+ */
 export function addPublic(mine, pub, year) {
   const seen = new Set(mine.commits.map((c) => c.sha));
   const extra = (pub?.commits || []).filter((c) => !mine.repoInfo[c.repo] && !seen.has(c.sha));
-  return { commits: [...mine.commits, ...extra].filter((c) => c.date.startsWith(`${year}-`)), repoInfo: { ...pub?.repoInfo, ...mine.repoInfo } };
+  const commits = [...mine.commits, ...extra].filter((c) => c.date.startsWith(`${year}-`)), repoInfo = { ...pub?.repoInfo, ...mine.repoInfo };
+  // Somebody who picked all their public repos has them all, also the ones past 1,000. GitHub's total is an estimate, so it may be 1% off.
+  const open = commits.filter((c) => !repoInfo[c.repo]?.private).length, cut = pub?.about === '+' || pub?.total > open * 1.01;
+  return { commits, repoInfo, ...(cut && { recent: pub.commits.length }) };
 }
 
-/** The words in a name. Short parts are joined first, so "ac-me" gives "acme". */
-const nameWords = (s) => s.normalize('NFC').toLowerCase().split(/[\\/\s]+/).flatMap((part) => [
-  ...(part.match(/\p{L}{3,}/gu) || []), ...part.replace(/\p{L}{3,}/gu, ' ').split(' ').map((x) => x.replace(/\P{L}/gu, '')).filter((x) => x.length > 2)]);
+/** The words in a name. Short parts are joined first, so "ac-me" gives "acme". Two letters are a whole word in Chinese, for one. */
+export const nameWords = (s) => s.normalize('NFC').toLowerCase().split(/[\\/\s]+/).flatMap((part) => [
+  ...wordsIn(part), ...part.replace(/\p{L}[\p{L}\p{M}]{2,}/gu, ' ').split(' ').map((x) => x.replace(/[^\p{L}\p{M}]/gu, '')).filter((x) => x.length > 2 || /^\p{L}{2}$/u.test(x) && !/\p{Script=Latin}/u.test(x))]);
 
 /**
  * choices: { [repo]: { use: boolean, name: string } }. A blank name on a private repo becomes "Private project 1", and so on.
  * repoInfo may hold a name and a path, for repos that are known by a folder instead of owner/repo.
  * hideWords are the parts of real names that are not on screen, so the "most repeated word" slide cannot give them away.
+ * The result can go into buildStats as it is. With older public commits missing it has about, sampled and recent too, unless only private repos are left.
  */
-export function applyChoices({ commits, repoInfo }, choices) {
+export function applyChoices({ commits, repoInfo, recent }, choices) {
   const count = {}, info = {}, hideWords = new Set(), numbered = new Map();
   commits.forEach((c) => (count[c.repo] = (count[c.repo] || 0) + 1));
   // A repo whose commits all sit in another copy has none left, but its name still has to stay hidden.
@@ -123,5 +137,33 @@ export function applyChoices({ commits, repoInfo }, choices) {
     }
     if (own.use !== false) info[repo] = { ...base, name };
   }
-  return { commits: commits.filter((c) => info[c.repo]), repoInfo: info, hideWords: [...hideWords] };
+  const kept = commits.filter((c) => info[c.repo]), cut = recent && kept.some((c) => !info[c.repo].private);
+  return { commits: kept, repoInfo: info, hideWords: [...hideWords], ...(cut && { about: '+', sampled: 'public', recent }) };
 }
+
+const realName = (repo) => repo.split('/').pop();
+
+/** Everything with its real name, which is how a story starts. */
+export const firstChoices = (repos) => Object.fromEntries(repos.map((r) => [r, { use: true, name: realName(r) }]));
+
+/** Blanks the names of the private repos behind what a card shows, which is { project } or { word }. */
+export function hideNames(choices, { project, word }, repoInfo, user) {
+  const out = { ...choices };
+  for (const [repo, own] of Object.entries(choices)) {
+    const info = repoInfo[repo], name = own.name.trim();
+    if (info?.private && name && (project ? name === project : fromPrivate(word, { [repo]: { ...info, name } }, user))) out[repo] = { ...own, name: '' };
+  }
+  return out;
+}
+
+// A signed-in year stays in this tab, because phones reload a tab after a visit to another app. The token is not part of it.
+const YEAR = 'commit-rewind-year';
+export function keepYear({ year, user, note, data: { commits, repoInfo, recent }, choices, words, signed, shown, end, talks, chats }) {
+  const kept = { at: Date.now(), year, user, note, data: { commits: commits.map(({ repo, date, subject }) => ({ repo, date, subject })), repoInfo, recent }, choices, words, signed, shown, end, talks, chats };
+  try { sessionStorage.setItem(YEAR, JSON.stringify(kept)); } catch { forgetYear(); }
+}
+export function keptYear() {
+  try { const kept = JSON.parse(sessionStorage.getItem(YEAR)); if (!kept || Date.now() - kept.at < KEPT) return kept; forgetYear(); } catch { /* storage is blocked */ }
+  return null;
+}
+export function forgetYear() { try { for (const k of [YEAR, 'commit-rewind-pages', 'commit-rewind-extras']) sessionStorage.removeItem(k); } catch { /* storage is blocked, so nothing was kept */ } }

@@ -2,24 +2,44 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Commit Rewind</title>
+<title>Commit Rewind: your year on GitHub as a story, private repos too</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Your year in commits, as a story you can tap through and share. No login needed.">
+<meta name="description" content="See your year of GitHub commits as a story to tap through and share. Free and open source. Sign in to count your private repos, or just type a username.">
 <meta name="theme-color" content="#0b0b0b">
-<meta property="og:title" content="Your year in commits">
-<meta property="og:description" content="Type your GitHub username and tap through your year. No login needed.">
+<link rel="canonical" href="https://baslefeber.github.io/commit-rewind/">
+<meta property="og:title" content="Your year on GitHub, as a story">
+<meta property="og:description" content="Tap through your commits, find out which builder type you are and share the card. Private repos count too, if you want.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Commit Rewind">
 <meta property="og:url" content="https://baslefeber.github.io/commit-rewind/">
 <meta property="og:image" content="https://baslefeber.github.io/commit-rewind/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Commit Rewind, your year in commits">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23f02d9b'/><circle cx='16' cy='16' r='10' fill='%23d2f94f'/><circle cx='16' cy='16' r='4' fill='%230b0b0b'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<!-- The page does not wait for the font. src/cards.js does, for a moment, unless something blocks it. -->
+<link id="font" rel="stylesheet" media="print" onload="this.media='all'" onerror="this.media='all'" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
 <link rel="stylesheet" href="src/style.css">
+<link rel="modulepreload" href="src/app.js">
+<link rel="modulepreload" href="src/art.js">
+<link rel="modulepreload" href="src/cards.js">
+<link rel="modulepreload" href="src/chats.js">
+<link rel="modulepreload" href="src/config.js">
+<link rel="modulepreload" href="src/demo.js">
+<link rel="modulepreload" href="src/github.js">
+<link rel="modulepreload" href="src/links.js">
+<link rel="modulepreload" href="src/music.js">
+<link rel="modulepreload" href="src/player.js">
+<link rel="modulepreload" href="src/private.js">
+<link rel="modulepreload" href="src/share.js">
+<link rel="modulepreload" href="src/stats.js">
+<link rel="modulepreload" href="src/types.js">
 </head>
 <body>
-<main id="stage"><noscript>This page needs JavaScript.</noscript></main>
+<main id="stage"><section class="intro on" style="--bg:#0b0b0b"><div class="plate"><h1>Your year in commits</h1><p>What you built, as a story to tap through and share.</p><noscript>This page needs JavaScript.</noscript></div></section></main>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>

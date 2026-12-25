@@ -92,10 +92,12 @@ const plain = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 const best = (w) => w.projects[0];
 /** A name that was hidden on purpose. The cards make a joke of it instead of printing "Private project 1". */
 const secret = (name) => /^Private project \d+$/.test(name);
-/** GitHub only hands out the latest 1,000 public commits, so for busy accounts everything but the total is about those. */
-const partly = (w) => w.total > w.counted || !!w.about;
+/** Without the username on the card, a project like name.github.io would still tell it. */
+const tells = (w) => !!w.unsigned && w.name.length > 2 && best(w).name.toLowerCase().includes(w.name.toLowerCase());
+/** Which commits everything but the total is about, when that is not all of them. w.sampled comes from buildStats. */
+const partOf = (w) => ({ latest: `latest ${plain(w.counted, 'commit')}`, public: `private and latest ${fmt(w.recent || 0)} public commits`, some: `${plain(w.counted, 'commit')} GitHub could find` }[w.sampled]);
 /** The same thing for the text of a post, which has no small print. */
-const latest = (w, me) => (partly(w) ? ` Counted from ${me ? 'my' : 'their'} latest ${plain(w.counted, 'commit')}.` : '');
+const latest = (w, me) => (w.sampled ? ` Counted from ${w.sampled === 'some' ? 'the' : me ? 'my' : 'their'} ${partOf(w)}.` : '');
 /** One hour that clearly stands out. With a handful of commits, or a tie, there is none. */
 const hasPeak = (w) => { const m = Math.max(...w.hours); return m > 4 && w.hours.filter((h) => h === m).length === 1; };
 const CITY = 100; // more towers than this do not fit
@@ -114,7 +116,7 @@ export function pace(w) {
 
 // The jokes. Each one is only used when the numbers make it true. me is false on the card of a friend.
 const JOKES = {
-  commits: (w) => (w.total === 1 ? 'Quality over quantity.' : `One every ${pace(w)}. ${w.days.length / w.total >= 2 ? 'You cannot rush these things.' : 'Sleep included.'}`),
+  commits: (w) => (w.total === 1 ? 'Quality over quantity.' : w.about === '+' ? 'And that is not even all of them.' : `One every ${pace(w)}. ${w.days.length / w.total >= 2 ? 'You cannot rush these things.' : 'Sleep included.'}`),
   started: (n, me) => (n === 1 ? 'Just the one. Nobody saw that coming.' : n < 10 ? 'Please do not ask how many are finished.' : me ? 'I can stop whenever I want.' : 'They can stop whenever they want.'),
   worked: (me) => (me ? 'And only one of me.' : 'Nobody knows how they keep track.'),
   hour: (w, me) => { const late = during(w, [23, 0, 1, 2, 3, 4]); return isLate(w.peakHour) ? `${me ? 'I' : 'They'} should have been asleep.` : w.peakHour < 8 ? `Nobody made ${me ? 'me' : 'them'} do this.` : late ? `Plus ${fmt(late)} after 11\u00a0pm, for one last fix.` : `Not one after 11\u00a0pm. ${me ? 'I' : 'They'} have a bedtime.`; },
@@ -123,7 +125,7 @@ const JOKES = {
 
 /** The lines of the facts label: [what, how much]. Things that say nothing about this person stay out. */
 function factRows(w) {
-  const part = (n) => percent(n, w.counted), all = !partly(w); // part of a year has no real streak or break
+  const part = (n) => percent(n, w.counted), all = !w.sampled; // part of a year has no real streak or break
   return [['Builder type', w.type.name.slice(4)], w.type.also && ['Traces of', w.type.also], ['After 10 pm', part(during(w, [22, 23, 0, 1, 2, 3])), '%'], ['On weekends', part(w.weekend), '%'],
     w.projects.length > 1 && ['In one project', part(best(w).commits), '%'], ['New projects', w.firsts.length], all && w.streak?.days > 2 && ['Longest streak', w.streak.days, ' days'],
     all && w.quiet?.days > 4 && ['Longest break', w.quiet.days, ' days'], hasPeak(w) && ['Best served at', hourLabel(w.peakHour)]]
@@ -186,26 +188,25 @@ async function paintCup(p, w, [, bg, , a], x) {
   await p.svg(art(w)[best(w).name], 384, 634, 312, 312, 156, '0 0 100 100');
   p.box(L + 24, 1194, W, 330, 40, '#0b0b0b66'); p.box(L, 1170, W, 330, 40, C.ink); p.box(L + 22, 1192, W - 44, 286, 24, C.paper);
   // A long name goes over two lines, split where it splits best.
-  const name = secret(best(w).name) ? 'Top secret' : best(w).name, far = (at) => Math.abs(at - name.length / 2), breaks = [...name.matchAll(/[-_ .](?=.)/g)].map((m) => m.index + 1).sort((c, d) => far(c) - far(d));
+  const name = secret(best(w).name) || tells(w) ? 'Top secret' : best(w).name, far = (at) => Math.abs(at - name.length / 2), breaks = [...name.matchAll(/[-_ .](?=.)/g)].map((m) => m.index + 1).sort((c, d) => far(c) - far(d));
   if (name.length > 19 && breaks.length) [name.slice(0, breaks[0]), name.slice(breaks[0])].forEach((line, i) => p.text(line.trim(), 540, 1282 + i * 82, 84, C.ink, { max: 790, min: 40, align: 'center' }));
   else p.text(name, 540, 1355, 140, C.ink, { max: 790, min: 46, align: 'center' });
   const n = best(w).commits;
-  p.text(partly(w) ? `${fmt(n)} of the latest ${fmt(w.counted)} commits` : n < w.counted ? `${plain(n, 'commit')}, ${percent(n, w.counted) || 'less than 1'}% of the year` : n === 1 ? 'The only commit of the year' : `All ${fmt(n)} commits of the year`, 540, 1438, 50, C.ink, { max: 790, min: 32, weight: 700, align: 'center' });
+  p.text(w.sampled ? `${fmt(n)} of the ${w.sampled === 'latest' ? 'latest ' : ''}${fmt(w.counted)} commits counted` : n < w.counted ? `${plain(n, 'commit')}, ${percent(n, w.counted) || 'less than 1'}% of the year` : n === 1 ? 'The only commit of the year' : `All ${fmt(n)} commits of the year`, 540, 1438, 50, C.ink, { max: 790, min: 32, weight: 700, align: 'center' });
   x.restore();
 }
 
 /**
  * Every design: name, theme (its first colours, a number or worked out from the year), fits (when it says something about this year),
  * post (the text of a post, which has no project names in it, although the most used word can be part of one) and draw. t is [name, background, text, a, b, rings], me is false for a friend.
- * names: 'project' when it prints the name of a project, 'word' when it prints the most used word. notes: it says by itself that only part of the commits were counted. foot: the colour of the last two lines.
+ * names: 'project' when it prints the name of a project, 'word' when it prints the most used word, 'talks' when it prints the topics. notes: it says by itself that only part of the commits were counted. foot: the colour of the last two lines.
  */
 export const DESIGNS = [
   { name: 'Builder type', theme: (w) => ({ 'The Early Bird': 3, 'The Loyalist': 4, 'The Explorer': 3, 'The Regular': 4 }[w.type.name] || 0), post: (w, me) => `${me ? "I'm" : `${w.name} is`} ${w.type.name}. ${w.type.fact}.${latest(w, me)}`, async draw(p, w, [, bg, fg], me) {
     await p.svg(`<svg>${TYPE_ART[w.type.name]}</svg>`, 0, 0, 1080, 1920, 0, '0 16 264 469.4');
     p.box(0, 1040, 1080, 880, 0, bg); p.box(0, 1028, 1080, 14, 0, C.ink);
     p.sticker(w.type.fact, L - 12, 1034, 52, ...(bg === C.ink ? [C.lime, C.ink] : [C.ink, C.lime]));
-    p.text(me ? `In ${w.year} I was` : `In ${w.year} ${subject(w, me).replace('They', 'they')} ${subject(w, me) === 'They' ? 'were' : 'was'}`, L, 1158, 48, fg, { max: 560, min: 34, weight: 800 });
-    p.text(`1 of ${Object.keys(TYPE_ART).length} types`, L + W, 1158, 48, fg, { align: 'right', weight: 800 });
+    p.text(me ? `In ${w.year} I was` : `In ${w.year} ${subject(w, me).replace('They', 'they')} ${subject(w, me) === 'They' ? 'were' : 'was'}`, L, 1158, 48, fg, { min: 34, weight: 800 });
     p.poster(w.type.name, L, 1182, W, 118, fg, { widest: 9 });
     p.say(me ? w.type.me : w.type.about, 1448, 46, fg, { weight: 700, lines: 2, min: 36 });
   } },
@@ -234,8 +235,8 @@ export const DESIGNS = [
     p.poster('Builder facts', l, 382, wide, 108, C.ink); line(512, 4);
     p.text('Serving size', l, 566, 46, C.ink, { weight: 700 }); p.text(`1 year (${w.year})`, r, 566, 46, C.ink, { align: 'right' }); line(588, 20);
     p.text(w.total === 1 ? 'Commit' : 'Commits', l, 704, 88, C.ink); p.text(totalText(w), r, 706, 124, C.ink, { max: 385, min: 50, align: 'right' }); line(728, 10);
-    if (partly(w)) p.text(`Below: only the latest ${fmt(w.counted)}`, l, 778, 36, C.ink, { weight: 700 });
-    const rows = factRows(w), from = partly(w) ? 788 : 738, h = Math.min(150, (1234 - from) / rows.length), end = from + rows.length * h, size = Math.min(66, h * 0.72);
+    if (w.sampled) p.text(`Below: ${partOf(w)}`, l, 778, 36, C.ink, { max: wide, min: 28, weight: 700 });
+    const rows = factRows(w), from = w.sampled ? 788 : 738, h = Math.min(150, (1234 - from) / rows.length), end = from + rows.length * h, size = Math.min(66, h * 0.72);
     rows.forEach(([k, v], i) => { const y = from + i * h; if (i) line(y, 3); p.text(k, l, y + h / 2 + size * 0.35, size, C.ink, { weight: 700, max: 470 }); p.text(v, r, y + h / 2 + size * 0.35, size, C.ink, { max: 400, min: 30, align: 'right' }); });
     line(end, 20);
     const kinds = w.languages.slice(0, 4).map((g) => g.name), list = () => `${w.byTopic ? 'Topics' : 'Ingredients'}: ${kinds.join(', ')}.`, word = w.word?.count > 2 && `May contain “${w.word.word}”.`, left = 1402 - end - 20;
@@ -254,7 +255,7 @@ export const DESIGNS = [
     const total = totalText(w), wide = Math.min(490, total.length * 160);
     p.poster(total, 540 - wide / 2, 600, wide, 180, fg, { widest: 9 }); p.text('commits', 540, 860, 84, fg, { align: 'center' }); p.text(`in ${w.year}`, 540, 924, 46, fg, { weight: 800, align: 'center' });
     p.box(0, 1172, 1080, 748, 0, a); p.box(0, 1160, 1080, 14, 0, C.ink);
-    p.text(partly(w) ? `Every ray is a day, from the latest ${fmt(w.counted)} commits.` : `Every ray is a day of ${me ? 'my' : 'their'} year.`, L, 1254, 46, ink, { weight: 700, min: 30 });
+    p.text(w.sampled ? `Every ray is a day, from the ${partOf(w)}.` : `Every ray is a day of ${me ? 'my' : 'their'} year.`, L, 1254, 46, ink, { weight: 700, min: 30 });
     p.say(JOKES.commits(w), 1440, 84, ink);
   } },
   { name: 'Commits', theme: () => 0, notes: true, fits: (w) => w.activeDays < 40, post: (w, me) => `${me ? 'My' : `${w.name}'s`} ${w.year}: ${totalText(w)} ${w.total === 1 ? 'commit' : 'commits'}. ${JOKES.commits(w)}`, draw(p, w, [, bg, fg, a, b]) {
@@ -271,7 +272,7 @@ export const DESIGNS = [
     p.text(n > CITY ? `These are the ${CITY} biggest.` : fresh > 1 ? `${fresh >= n ? 'All' : fmt(fresh)} of them started this year.` : 'The taller, the more commits.', L, 1450, 66, t[2], { min: 40 });
   } },
   { name: 'Project of the year', theme: (w) => (w.projects.length < 3 ? 5 : 1), names: 'project', notes: true, post: (w, me) => `${me ? 'My' : `${w.name}'s`} project of the year took ${plain(best(w).commits, 'commit')}.${latest(w, me)}`, draw: (p, w, t, me, x) => paintCup(p, w, t, x) },
-  { name: 'Asked the AI', theme: () => 0, notes: true, fits: (w) => !!w.talks, post: (w, me) => `What ${me ? 'I' : 'they'} kept asking ${w.talks.sources.join(' and ')} in ${w.year}.`, draw(p, w, [, bg, fg], me) {
+  { name: 'Asked the AI', theme: () => 0, names: 'talks', notes: true, fits: (w) => !!w.talks, post: (w, me) => `What ${me ? 'I' : 'they'} kept asking ${w.talks.sources.join(' and ')} in ${w.year}.`, draw(p, w, [, bg, fg], me) {
     p.text(`What ${me ? 'I' : 'they'} kept asking`, L, 408, 92, fg, { min: 48 }); p.text(w.talks.sources.join(' and '), L, 500, 84, fg, { min: 48 });
     const looks = [[C.blue, '#fff'], [C.red, C.ink], [C.yel, C.ink], [C.ink, '#fff'], [C.paper, C.ink]].map((l) => (l[0] === bg ? [C.mint, C.ink] : l)), h = 910 / w.talks.topics.length;
     w.talks.topics.forEach((t, i) => { const y = 550 + i * h, [c, ink] = looks[i % 5], mid = y + Math.min(h, 240) / 2; p.box(0, y, 1080, h + 1, 0, c); p.text(t.title, L, t.text ? mid + 4 : mid + 26, 76, ink, { min: 44 }); if (t.text) p.text(t.text, L, mid + 62, 46, ink, { min: 34, weight: 700 }); });
@@ -285,13 +286,21 @@ export function lineUp(w) {
   return DESIGNS.filter((d) => !d.fits || d.fits(w)).sort((c, d) => place(c) - place(d));
 }
 
-export async function drawCard(design, theme, w, friend, scale) {
+/** Waits for the typeface, which loads after the page is on screen. After three seconds the cards do without it. */
+let typeface;
+const fontReady = () => (typeface ||= Promise.race([(async () => {
+  const link = document.getElementById('font');
+  if (link?.media === 'print') await new Promise((ok) => { link.addEventListener('load', ok); link.addEventListener('error', ok); });
   await Promise.all(['900 90px Archivo', '700 40px Archivo'].map((f) => document.fonts.load(f).catch(() => {})));
+})(), new Promise((ok) => setTimeout(ok, 3000))]));
+
+export async function drawCard(design, theme, w, friend, scale) {
+  await fontReady();
   const cv = document.createElement('canvas'), x = cv.getContext('2d'), t = THEMES[theme], p = painter(x);
   cv.width = 1080 * scale; cv.height = 1920 * scale; x.scale(scale, scale);
   x.fillStyle = t[1]; x.fillRect(0, 0, 1080, 1920);
   await design.draw(p, w, t, !friend, x);
-  const color = design.foot?.(t) || t[2], note = partly(w) && !design.notes ? `, latest ${plain(w.counted, 'commit')}` : '';
+  const color = design.foot?.(t) || t[2], note = w.sampled && !design.notes ? `, ${partOf(w)}` : '';
   p.text(w.unsigned && !friend ? w.year : w.name, L, 1530, 44, color, { min: 24, tail: w.unsigned && !friend ? note : `, ${w.year}${note}` });
   p.text(`Make yours: ${SITE.replace(/^https:\/\/|\/$/g, '')}`, L, 1586, 44, color, { min: 30, weight: 700 });
   return cv;
@@ -305,14 +314,19 @@ function cropPost(card) {
 }
 
 /**
- * Fills the last slide with the cards. image(post) gives the chosen one in full size, or cropped for a post, and text() what goes with it. names() is 'project' or 'word' when it shows
- * the real name of a project, or a word from a private one. onturn runs the moment another card is chosen, onchange when the image can be drawn, use(year) shows another year of numbers in the same design and colour.
+ * Fills the last slide with the cards. image(post) gives the chosen one in full size, or cropped for a post, and text() what goes with it. names() is { project } or { word } when it shows
+ * the real name of a private project, or a word from one, and { word, said: true } for a word that is only in private commits. onturn runs the moment another card is chosen, onchange when the image can be drawn, use(year) shows another year of numbers in the same design and colour.
  */
 export function cardPicker(el, w, friend) {
   const row = el.querySelector('.cards'), colors = el.querySelector('.colors'), which = el.querySelector('.which');
   let items = [], cards = [];
   const picker = {
-    w, onturn() {}, onchange() {}, text: () => items[now].design.post(picker.w, !friend), names: () => { const kind = items[now].design.names, { word } = picker.w; return kind === 'word' ? word?.count > 2 && word.fromPrivate && kind : kind && !secret(best(picker.w).name) && kind; },
+    w, onturn() {}, onchange() {}, text: () => items[now].design.post(picker.w, !friend), names() {
+      const kind = items[now].design.names, { word, talks } = picker.w, project = best(picker.w);
+      if (kind === 'word') return word?.count > 2 && (word.fromPrivate ? { word: word.word } : word.inPrivate && { word: word.word, said: true });
+      return kind === 'talks' ? talks.secret && { word: talks.secret } : kind && project.secret && !tells(picker.w) && { project: project.name };
+    },
+    card: () => items[now].design.name,
     use(year) { row.classList.add('dealt'); fill(year); picker.onchange(); },
     async image(post) { const cv = await drawCard(items[now].design, items[now].theme, picker.w, friend, 1); return new Promise((ok, no) => (post ? cropPost(cv) : cv).toBlob((b) => (b ? ok(b) : no(new Error('The image could not be made.'))), 'image/png')); },
   };
@@ -322,7 +336,7 @@ export function cardPicker(el, w, friend) {
   const paint = async (i) => { const item = items[i], { design, theme } = item, card = cards[i]; try { const cv = await drawCard(design, theme, picker.w, friend, 0.5); if (item.theme === theme) card.replaceChildren(cv); } catch { /* the full size try tells about it */ } };
   const mark = () => {
     cards.forEach((c, i) => c.setAttribute('aria-pressed', i === now));
-    which.innerHTML = `<b>${items[now].design.name}</b>${now + 1} of ${items.length}`;
+    which.innerHTML = `<b>${items[now].design.name}</b>Card ${now + 1} of ${items.length}`;
     [...colors.children].forEach((c, i) => c.setAttribute('aria-pressed', i === items[now].theme));
   };
   const show = (i, jump) => row.scrollTo({ left: cards[i].offsetLeft - (row.clientWidth - cards[i].offsetWidth) / 2, behavior: jump || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
