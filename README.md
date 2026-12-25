@@ -17,7 +17,7 @@ The link you share opens your year for your friends. They read it as yours ("Thi
 | Source | How | What it sees |
 | --- | --- | --- |
 | GitHub | Type a username on the website, no login | Public commits only |
-| GitHub, private too | Sign in on the website, once it is [turned on](#turning-on-the-sign-in) | The repos you pick, read-only, plus your public commits |
+| GitHub, private too | Tap Private too and sign in with GitHub | The repos you pick, read-only, plus your public commits |
 | Any git repo | Run it on your computer | Private repos too, from GitHub, GitLab or anywhere else |
 | ChatGPT or Claude | Tap its button, send the question, paste the answer back, it's optional | The five topics in the answer you paste |
 | ChatGPT or Claude export | Add your data export instead | How many chats, when, and one word from the titles |
@@ -26,7 +26,9 @@ ChatGPT and Claude don't let other sites read your chats, so there is no real co
 
 ## Private repos
 
-The first screen lets you choose "Public only" or "Private too". The sign-in for private repos is not turned on yet, so for now "Private too" gives you the command below, with a button to copy it. You get the same command if you have no public commits.
+On the first screen, tap "Private too" and sign in with GitHub. You pick the repos it may read, and it can never change them. Then you choose which project names to show.
+
+Rather not sign in? You can also run it on your own computer, so nothing leaves it.
 
 You need Node 20 or newer and git.
 

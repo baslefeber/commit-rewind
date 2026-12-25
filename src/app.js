@@ -101,12 +101,10 @@ function restart(tab, error) {
 /** Nothing public to show, which mostly means that everything is in private repos. */
 function empty(user) {
   screen(`<h2>No public commits in ${year}</h2>
-    <p class="small">This only sees public commits, and it found none by <b>${esc(user)}</b>. Private repos never show up here.</p>
-    <p class="small">You can still make this year on a computer, private repos included. You need git and Node 20 or newer. Change ~/code to the folder with your projects.</p>
-    ${commandBox()}${canSignIn ? '<button class="link" id="private">Or sign in and pick private repos</button>' : ''}
+    <p class="small">There are no public commits by <b>${esc(user)}</b>. ${canSignIn ? 'If your work is in private repos, sign in and pick the ones to count.' : 'Private repos never show up here.'}</p>
+    ${canSignIn ? '<button class="btn" id="private">Count private repos too</button>' : `<p class="small">You can still make this year on a computer, private repos included. You need git and Node 20 or newer. Change ~/code to the folder with your projects.</p>${commandBox()}`}
     <button class="link" id="back">Try another username</button>`);
-  wireCopy();
-  if (canSignIn) $('#private').onclick = () => restart('private');
+  if (canSignIn) $('#private').onclick = () => restart('private'); else wireCopy();
   $('#back').onclick = () => { restart('public'); $('#user').focus(); };
 }
 

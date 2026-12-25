@@ -16,8 +16,8 @@ export async function handle(req: Request, env = { id: CLIENT_ID, secret: Deno.e
     body: JSON.stringify({ client_id: env.id, client_secret: env.secret, code, code_verifier: verifier }),
   });
   const data = await res.json().catch(() => ({}));
-  // Only the short-lived token goes back, never the refresh token.
-  return data.access_token ? reply(200, { token: data.access_token }) : reply(401, { error: "refused" });
+  // Only the short-lived token goes back, never the refresh token. GitHub's error is a fixed word like bad_verification_code.
+  return data.access_token ? reply(200, { token: data.access_token }) : reply(401, { error: data.error ?? "refused" });
 }
 
 Deno.serve((req) => handle(req));
