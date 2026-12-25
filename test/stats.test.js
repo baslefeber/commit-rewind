@@ -7,7 +7,8 @@ import { chatStats, parseChats, readExport } from '../src/chats.js';
 import { demo } from '../src/demo.js';
 import { defaultYear, formUrl, localCommand, openedFromLink } from '../src/links.js';
 import { fetchCommits, realTotal } from '../src/github.js';
-import { nextStep, shareText, sheetData, totalText } from '../src/share.js';
+import { DESIGNS, lineUp, pace } from '../src/cards.js';
+import { nextStep, percent, totalText } from '../src/share.js';
 import { buildStats, builderType } from '../src/stats.js';
 
 const c = (date, repo = 'me/a', subject = 'Fix it') => ({ date, repo, subject });
@@ -67,7 +68,7 @@ test('opens a zipped export', async () => {
 });
 
 test('the modules can be joined into one script without name clashes', () => {
-  const code = ['art.js', 'music.js', 'share.js', 'player.js'].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
+  const code = ['art.js', 'types.js', 'music.js', 'share.js', 'cards.js', 'player.js'].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
   const names = [...code.matchAll(/^(?:export )?(?:async )?(?:const|let|function) (\w+)/gm)].map((m) => m[1]);
   assert.equal(new Set(names).size, names.length);
 });
@@ -88,24 +89,47 @@ test('the form link and the command only name the year when they have to', () =>
   assert.equal(localCommand(2025, dec), 'npx github:baslefeber/commit-rewind ~/code --year 2025');
 });
 
-test('the share sheet gets as much as the device takes', () => {
-  const pick = (can) => sheetData('img', 'text', 'url', can);
-  assert.deepEqual(pick(() => true), { files: ['img'], text: 'text', url: 'url' });
-  assert.deepEqual(pick((d) => !d.text), { files: ['img'], url: 'url' });
-  assert.deepEqual(pick((d) => !d.text && !d.url), { files: ['img'] });
-  assert.equal(pick(() => false), null);
-});
-
 test('sharing a friend’s year does not say it is yours', () => {
-  const w = demo(2026);
-  assert.match(shareText(w), /^My 2026 in code/); assert.match(shareText(w, true), /^Robin's 2026 in code/);
-  assert.match(nextStep('save', true), /Make yours/); assert.doesNotMatch(nextStep('save'), /Make yours/);
-  for (const to of ['instagram', 'x', 'linkedin', 'save', 'post']) assert.ok(nextStep(to) && nextStep(to, true));
+  const w = demo(2026); w.talks = { sources: ['Claude'], topics: [] };
+  for (const d of DESIGNS) { assert.match(d.post(w, true), /\b(I|my|me)\b/i); assert.doesNotMatch(d.post(w, false), /\b(I|my|me)\b/i); assert.doesNotMatch(d.post(w, false), /—|undefined|NaN/); }
+  assert.match(nextStep('saved', true), /Make yours/); assert.doesNotMatch(nextStep('saved'), /Make yours/);
+  for (const done of ['shared', 'saved', 'copied', 'attach']) assert.ok(nextStep(done) && nextStep(done, true));
 });
 
-test('a hidden project is not named in the text of a post', () => {
-  const w = demo(2026); w.projects[0].name = 'Private project 1';
-  assert.match(shareText(w), /^My 2026 in code: [\d,]+ commits\. /);
+test('the text of a post never names a project', () => {
+  const w = demo(2026); w.talks = { sources: ['Claude'], topics: [] };
+  for (const d of DESIGNS) for (const q of w.projects) assert.ok(!d.post(w, true).includes(q.name));
+});
+
+test('a word from a private name is flagged until the name is hidden', () => {
+  const commits = Array.from({ length: 6 }, () => ({ repo: 'me/zebra-corp-site', date: '2026-05-05T12:00:00Z', subject: 'zebracorp' }));
+  const word = (info) => buildStats(commits, { year: 2026, name: 'me', repoInfo: { 'me/zebra-corp-site': info } }).word;
+  assert.ok(word({ name: 'zebra-corp-site', private: true }).fromPrivate); assert.ok(!word({ name: 'zebra-corp-site' }).fromPrivate); assert.ok(!word({ name: 'notes', private: true }).fromPrivate);
+  assert.ok(buildStats([{ ...commits[0], repo: 'zebracorp/x' }], { year: 2026, name: 'me', repoInfo: { 'zebracorp/x': { private: true } } }).word.fromPrivate);
+});
+
+test('percentages never round to nothing or to everything', () => {
+  assert.deepEqual([percent(1, 250), percent(299, 300), percent(300, 300), percent(54, 100)], [0, 99, 100, 54]);
+});
+
+test('a post says it when only the latest commits were counted, and only names a best hour that stands out', () => {
+  const w = { ...demo(2026), total: 4000 }, tie = { ...demo(2026), hours: Array(24).fill(9) };
+  for (const d of DESIGNS.filter((x) => !['Every day', 'Commits', 'Asked the AI'].includes(x.name))) assert.match(d.post(w, true), /Counted from my latest 748 commits\.$/);
+  assert.doesNotMatch(DESIGNS.find((d) => d.name === 'Builder facts').post({ ...tie, type: { name: 'The Builder' }, weekend: 0, firsts: [], streak: null, quiet: null }, true), /Best served/);
+});
+
+test('a few commits are not a habit', () => {
+  const w = buildStats([{ repo: 'me/a', date: '2026-05-02T12:00:00Z', subject: 'x' }], { year: 2026, name: 'R' });
+  assert.equal(w.type.name, 'The Builder'); assert.equal(w.type.fact, '1 commit');
+});
+
+test('the cards fit the year', () => {
+  const names = (w) => lineUp(w).map((d) => d.name), one = buildStats([{ repo: 'me/a', date: '2026-05-05T12:00:00Z', subject: 'x' }], { year: 2026, name: 'R' });
+  assert.deepEqual(names(one), ['Builder type', 'Project of the year', 'Commits']);
+  const w = demo(2026); assert.equal(names(w).length, 8); assert.equal(names(w)[0], 'Builder type');
+  assert.equal(names({ ...w, peakHour: 1 })[1], 'Busiest hour'); // people who work at night want to show that first
+  assert.ok(!names({ ...w, hours: w.hours.map(() => 9) }).includes('Busiest hour')); // no busiest hour when they are all the same
+  assert.equal(pace({ days: Array(365), total: 730 }), '12 hours'); assert.equal(pace({ days: Array(365), total: 8760 }), '60 minutes'); assert.equal(pace({ days: Array(365), total: 365 }), '24 hours');
 });
 
 test('every builder type can be told about a friend', () => {
@@ -113,7 +137,7 @@ test('every builder type can be told about a friend', () => {
   const at = (h) => Array.from({ length: 24 }, (_, i) => (i === h ? 100 : 0));
   const kinds = [{ firsts: [1, 2, 3, 4, 5] }, { hours: at(23) }, { hours: at(6) }, { weekend: 50 }, { streak: { days: 30 } }, { projects: [{ commits: 90 }, { commits: 10 }] }, { repos: 12 }, {}].map((x) => builderType({ hours: at(14), ...base, ...x }));
   assert.equal(new Set(kinds.map((k) => k.name)).size, 8);
-  for (const k of kinds) { assert.ok(k.about); assert.doesNotMatch(k.about, /\byou/i); }
+  for (const k of kinds) { assert.ok(k.about && k.me); assert.doesNotMatch(k.about + k.me, /\byou/i); }
 });
 
 test('commits of strangers are never shown as somebody’s year', async () => {

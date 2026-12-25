@@ -125,23 +125,31 @@ button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .cards{flex:1;min-height:0;padding:2px 0;margin:0 calc(var(--u)*-6);display:flex;gap:14px;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x;align-items:center;outline:0}
 .cards::-webkit-scrollbar{display:none}
 .cards::before,.cards::after{content:"";flex:0 0 40%}
-.cards button{flex:none;height:100%;aspect-ratio:9/16;scroll-snap-align:center;border:0;padding:0;border-radius:22px;overflow:hidden;background:#ffffff1c;cursor:pointer;transform:scale(.88);opacity:.55;transition:transform .25s,opacity .25s}
+.cards button{flex:none;height:min(100%,126cqw);aspect-ratio:9/16;scroll-snap-align:center;border:0;padding:0;border-radius:22px;overflow:hidden;background:#ffffff1c;cursor:pointer;transform:scale(.94);opacity:.8;transition:transform .25s,opacity .25s}
 .cards button[aria-pressed=true]{transform:none;opacity:1;box-shadow:0 0 0 1.5px #ffffff45}
+/* on the picture, because moving the button itself makes the row snap to another card */
+@keyframes deal{from{translate:110cqw 0;rotate:14deg}}
+.cards:not(.dealt) canvas{animation:deal .7s calc(.1s + var(--i)*.13s) cubic-bezier(.2,1.1,.3,1) backwards}
 .cards canvas{width:100%;height:100%;display:block}
 .cards:focus-visible button[aria-pressed=true]{box-shadow:0 0 0 3px var(--pink)}
-.colors{display:flex;justify-content:center;margin-top:8px}
-.colors button{width:44px;height:40px;border:0;padding:0;background:none;display:grid;place-items:center;cursor:pointer}
-.colors button::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #ffffff80}
+.tint{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.which{font-size:13px;line-height:1.25;font-weight:550;color:#ffffffb8}
+.which b{display:block;font-size:15px;font-weight:800;color:#fff;white-space:nowrap}
+.colors{display:flex;margin-right:-6px}
+.colors button{width:36px;height:40px;border:0;padding:0;background:none;display:grid;place-items:center;cursor:pointer}
+.colors button::before{content:"";width:24px;height:24px;border-radius:8px;background:var(--c);box-shadow:0 0 0 1.5px #ffffff80}
 .colors button[aria-pressed=true]::before{box-shadow:0 0 0 3px var(--ink),0 0 0 6px #fff}
 .colors button:focus-visible{outline:3px solid var(--pink);border-radius:12px}
+/* The names stay on one line, so the cards do not change size while you swipe. */
+@container(max-width:385px){.colors button{width:31px}.colors button::before{width:20px;height:20px;border-radius:7px}.which b{font-size:13px}}
 .act{display:flex;gap:10px;margin-top:12px}
 .act .btn{flex:1;min-height:48px;padding:0 12px;font-size:16px}
 a.btn{display:grid;place-items:center;text-decoration:none}
 a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .act a.btn{flex:2}
 .act .quiet{background:#ffffff22;color:#fff}
-.mini{display:grid;place-items:center;min-height:48px;padding:0 10px;color:inherit;font-size:14px;font-weight:700;text-underline-offset:4px}
-.count{font-size:13px;line-height:1.35;font-weight:500;opacity:.75;margin-top:10px}
+.count{font-size:13px;line-height:1.35;font-weight:500;opacity:.75;margin-top:10px;min-height:2.7em}
+.count.warn{opacity:1;font-weight:700}
 @media(prefers-reduced-motion:reduce){section *,.rows span{animation:none!important}}
 /* form, share row, long names */
 .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:.12em}
@@ -157,7 +165,12 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 #copied:empty{display:none}
 .plate .err{color:var(--pink)}
 .plate .err:empty{display:none}
-.sharerow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.sharerow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.sharerow.phone{grid-template-columns:1fr 76px}
+.sharerow [data-to=share]{display:flex;justify-content:center;gap:12px;background:var(--lime);color:var(--ink);border-radius:99px}
+.sharerow [data-to=share] b{font-size:20px;font-weight:900;margin-right:4px}
+.sharerow [data-to=share]:active{background:var(--lime);transform:scale(.97)}
+.sharerow.second [data-to=share]{background:#fff}
 .sharerow button{min-height:58px;border:0;border-radius:18px;background:#ffffff22;color:#fff;font-size:13px;font-weight:750;display:grid;place-items:center;align-content:center;gap:4px;cursor:pointer;padding:6px 2px}
 .sharerow button:active{background:#ffffff40}
 .sharerow svg{width:22px;height:22px}
@@ -175,11 +188,13 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .repos{list-style:none;padding:0;flex:0 1 auto;min-height:130px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;border-block:1px solid #ffffff33;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}
 .repos li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:4px;align-items:center;padding:8px 6px 8px 0;touch-action:pan-y}
 .repos li+li{border-top:1px solid #ffffff1c}
-.plate .repos [type=checkbox]{padding:0;min-height:0;appearance:none;-webkit-appearance:none;width:44px;height:44px;margin:0;border:10px solid transparent;border-radius:18px;background:#ffffff2e padding-box;display:grid;place-items:center;cursor:pointer}
-.plate .repos [type=checkbox]:checked{background-color:var(--lime)}
-.repos [type=checkbox]:checked::before{content:"";width:12px;height:6px;margin-top:-4px;border:solid var(--ink);border-width:0 0 3px 3px;rotate:-45deg}
-.repos [type=checkbox]:focus-visible{outline:3px solid var(--pink);outline-offset:-6px}
+.plate .repos [type=checkbox],.plate .sign [type=checkbox]{padding:0;min-height:0;appearance:none;-webkit-appearance:none;width:44px;height:44px;margin:0;border:10px solid transparent;border-radius:18px;background:#ffffff2e padding-box;display:grid;place-items:center;cursor:pointer}
+.plate .repos [type=checkbox]:checked,.plate .sign [type=checkbox]:checked{background-color:var(--lime)}
+.repos [type=checkbox]:checked::before,.sign [type=checkbox]:checked::before{content:"";width:12px;height:6px;margin-top:-4px;border:solid var(--ink);border-width:0 0 3px 3px;rotate:-45deg}
+.repos [type=checkbox]:focus-visible,.sign [type=checkbox]:focus-visible{outline:3px solid var(--pink);outline-offset:-6px}
 .plate .repos .name{min-height:44px;padding:0 12px;border-radius:12px;font-size:16px;background:#ffffff1c;color:#fff;text-overflow:ellipsis;touch-action:pan-y}
+.sign{display:flex;align-items:center;gap:4px;margin:-6px 0;cursor:pointer}
+.sign [type=checkbox]{flex:none}
 .repos .name::placeholder{color:#fff;opacity:.72}
 .repos .name:has(+small){grid-column:2/-1}
 .repos .one{margin-left:4px}
@@ -191,8 +206,9 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .foot{text-align:center}
 .foot .link{font-size:15px}
 .plate .inline{border:0;background:none;padding:0;font:inherit;color:var(--lime);text-decoration:underline;cursor:pointer}
-.credit{display:flex;justify-content:center;gap:22px;margin-bottom:-18px}
-.credit a{display:grid;place-items:center;min-height:44px;color:inherit;font-size:13px;font-weight:650;opacity:.8;text-underline-offset:4px}
+.credit{display:flex;justify-content:center;gap:20px;margin:4px 0 -18px}
+.credit button{border:0;padding:0;background:none;text-decoration:underline;cursor:pointer}
+.credit a,.credit button{display:grid;place-items:center;min-height:44px;color:inherit;font-size:13px;font-weight:650;opacity:.8;text-underline-offset:4px}
 /* ChatGPT and Claude */
 #ai{display:grid;gap:8px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -205,7 +221,6 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .plate .or::before,.plate .or::after{content:"";flex:1;height:1px;background:#ffffff55}
 form .soft,.soft.pill{min-height:48px;border-radius:99px;font-size:16px}
 .soft:disabled{opacity:.6;cursor:default}
-.act .btn.more{flex:2}
 /* choosing what to share, over the last slide */
 .sheet{position:absolute!important;inset:0;z-index:5!important;display:flex;flex-direction:column;justify-content:flex-end;background:#000000b3}
 .sheet:empty{display:none}

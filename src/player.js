@@ -2,7 +2,7 @@
 import { C, covers, esc, range } from './art.js';
 import { blip, boot, isMuted, resume, setMood, setMuted, suspend } from './music.js';
 import { cardPicker, tarot } from './cards.js';
-import { AUTHOR, REPO, fmt, hourLabel, shareRow, totalText } from './share.js';
+import { AUTHOR, REPO, fmt, hourLabel, percent, shareRow, totalText } from './share.js';
 
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const LONG = 'January February March April May June July August September October November December'.split(' ');
@@ -16,13 +16,10 @@ const swirl = (colors) => `<svg class="art" viewBox="0 0 400 860" preserveAspect
 const RAINBOW = [[C.red, C.pink], [C.lime, C.blue], [C.mag, C.yel], [C.blue, C.mint], [C.yel, C.red], [C.pink, C.mag], [C.mint, C.ink], [C.red, C.lime]];
 export const coverRows = (year) => `<div class="rows" aria-hidden="true">${RAINBOW.map(([c, t], i) => `<span style="--c:${c};--t:${t};--i:${i}"><b>${year}</b></span>`).join('')}</div>`;
 
-/** The bottom row of the last slide. A page made by the command line only gets a small link, the rest get a big Make yours. */
-function endButtons({ home, local, addPrivate }) {
-  const again = (cls) => `<button class="${cls}" id="again">Replay</button>`;
-  if (addPrivate) return `<button class="btn more" data-private>Add private repos</button>${again('btn quiet')}`;
-  if (!home) return again('btn');
-  if (local) return `${again('btn')}<a class="mini" href="${esc(home)}" target="_blank" rel="noopener">Make yours online</a>`;
-  return `<a class="btn" href="${esc(home)}">Make yours</a>${again('btn quiet')}`;
+/** The big button at the end, for whoever has something left to do. Sharing your own year is the loudest thing on the slide, for the rest it is Make yours. */
+function endButton({ home, local, addPrivate }) {
+  if (addPrivate) return '<div class="act"><button class="btn quiet" data-private>Add private repos</button></div>';
+  return home ? `<div class="act"><a class="btn${local ? ' quiet' : ''}" href="${esc(home)}"${local ? ' target="_blank" rel="noopener"' : ''}>Make yours</a></div>` : '';
 }
 
 /** Each slide: { bg, dark: dark text on a light background, seconds: 0 waits for a tap, mood, html, enter, frame } */
@@ -65,7 +62,7 @@ function slides(w, opts) {
   const size = Math.max(5.5, Math.min(13, 165 / top.name.length));
   list.push({ bg: C.red, dark: true, seconds: 8, mood: 2,
     html: `<div class="rays" style="--a:#ff4a2b;--b:#ffc53d"></div>${up(0, 'h2', w.projects.length > 1 ? you('Your top project', 'Their top project') : 'It was all about one project')}<div class="grow"></div><div class="disc"><div>${art[top.name]}</div></div><div class="grow"></div>
-      <div class="tag up" style="--d:1.1s"><h2 class="thin cut" style="font-size:calc(var(--u)*${size})">${esc(top.name)}</h2><p style="margin-top:4px">${plural(top.commits, 'commit')}. That's ${Math.round(top.commits / w.counted * 100)}% of everything ${you('you', 'they')} did.</p></div>` });
+      <div class="tag up" style="--d:1.1s"><h2 class="thin cut" style="font-size:calc(var(--u)*${size})">${esc(top.name)}</h2><p style="margin-top:4px">${plural(top.commits, 'commit')}. That's ${percent(top.commits, w.counted) || 'less than 1'}% of everything ${you('you', 'they')} did.</p></div>` });
 
   if (w.projects.length >= 2) {
     const r = w.projects.slice(0, 6), color = [C.lime, C.mag, C.red, C.yel, C.mint, C.pink], end = Number(w.end.slice(5, 7)) - 1, gap = top.commits - second.commits;
@@ -104,7 +101,7 @@ function slides(w, opts) {
 
   if (w.word && w.word.count > 2) list.push({ cls: 'word', bg: C.ink, seconds: 7, mood: 2,
     html: `<div class="fixes" aria-hidden="true" style="font-size:calc(var(--u)*${Math.min(23, 110 / w.word.word.length)})">${range(Math.min(40, Math.ceil(16 * 23 / Math.min(23, 110 / w.word.word.length)))).map((i) => `<div style="--i:${i};--c:${[C.red, C.pink, C.blue, C.yel, C.mag, C.mint][i % 6]}">${`${esc(w.word.word)} `.repeat(9)}</div>`).join('')}</div><div class="grow"></div>
-      <div class="tag up" style="--d:.7s;background:var(--lime);color:var(--ink)"><h2 style="overflow-wrap:anywhere">${you('Your', 'Their')} most used word was “${esc(w.word.word)}”.</h2><p style="margin-top:10px">It's in ${plural(w.word.count, 'commit message')}. That's ${Math.max(1, Math.round(w.word.count / w.counted * 100))}% of them.</p></div>` });
+      <div class="tag up" style="--d:.7s;background:var(--lime);color:var(--ink)"><h2 style="overflow-wrap:anywhere">${you('Your', 'Their')} most used word was “${esc(w.word.word)}”.</h2><p style="margin-top:10px">It's in ${plural(w.word.count, 'commit message')}. That's ${Math.max(1, percent(w.word.count, w.counted))}% of them.</p></div>` });
 
   if (w.quiet && w.quiet.days >= 5) list.push({ bg: '#ff6a3d', seconds: 9, mood: 0,
     html: `${sunset()}<h2 class="fade" style="--d:.6s;color:#2a0b2e">Then it went quiet.</h2><div style="height:12px"></div><p class="fade" style="--d:2s;color:#2a0b2e">${dayName(w.quiet.from)} to ${dayName(w.quiet.to)}.<br>${w.quiet.days} days, zero commits.</p><div class="grow"></div><p class="fade" style="--d:4s">${you('Your', 'Their')} longest break of the year. Hope it was a good one.</p>` });
@@ -122,18 +119,20 @@ function slides(w, opts) {
     html: `<svg class="art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">${range(70).map((i) => `<circle cx="${i * 137.5 % 400}" cy="${i * 211.3 % 860}" r="${1 + i % 3}" fill="${[C.paper, C.pink, C.lime][i % 3]}"/>`).join('')}</svg>${up(0, 'h2', `${you('Your', 'Their')} ${w.year} builder type`, 'text-align:center')}<div style="height:16px"></div><div class="persp"><div class="tarot">${tarot(w.type)}</div></div><div style="height:16px"></div>${up(2.4, 'p', esc(you(w.type.line, w.type.about)), 'text-align:center')}` });
 
   list.push({ bg: C.ink, seconds: 0, mood: 2,
-    html: `${opts.choose ? `<div class="pickone" role="group" aria-label="What to share">${[['all', 'All projects'], opts.open && ['open', 'Public only'], ['choose', 'Choose']].filter(Boolean).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === 'all'}">${t}</button>`).join('')}</div>` : ''}<div class="cards"></div><div class="colors" role="group" aria-label="Card colour"></div>
-      <div class="sharerow"></div><p class="count" role="status">${esc(opts.note)}</p><div class="act" style="margin-top:8px">${endButtons(opts)}</div>
-      <div class="credit"><a href="${AUTHOR.url}" target="_blank" rel="noopener">Made by ${AUTHOR.name}</a><a href="${REPO}" target="_blank" rel="noopener">Star it on GitHub</a></div><div class="sheet"></div>`,
+    html: `${opts.choose ? `<div class="pickone" role="group" aria-label="What to share">${[['all', 'All projects'], opts.open && ['open', 'Public only'], ['choose', 'Choose']].filter(Boolean).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === 'all'}">${t}</button>`).join('')}</div>` : ''}<div class="cards"></div><div class="tint"><p class="which" aria-live="polite"></p><div class="colors" role="group" aria-label="Card colour"></div></div>
+      <div class="sharerow${opts.home && !opts.local ? ' second' : ''}"></div><p class="count" role="status"></p>${endButton(opts)}
+      <div class="credit"><button type="button" id="again">Replay</button><a href="${AUTHOR.url}" target="_blank" rel="noopener">Made by ${AUTHOR.name}</a><a href="${REPO}" target="_blank" rel="noopener">Star on GitHub</a></div><div class="sheet"></div>`,
     enter: (el) => {
       const row = $('.sharerow', el);
       if (row.children.length) return;
       const picker = cardPicker(el, w, opts.friend);
-      shareRow(row, opts.link, (m) => ($('.count', el).textContent = m), opts.friend, picker);
+      let note = opts.note;
+      const say = (m) => { const line = $('.count', el), warning = !m && opts.named?.[picker.names()]; line.textContent = m || warning || note; line.classList.toggle('warn', !!warning); };
+      shareRow(row, opts.link, say, opts.friend, picker); say('');
       if (opts.choose) $('.pickone', el).onclick = (e) => {
         const to = e.target.closest('button'), k = to?.dataset.k;
         if (!k || (k !== 'choose' && to.getAttribute('aria-pressed') === 'true')) return;
-        const use = (year, note) => { $$('.pickone button', el).forEach((x) => x.setAttribute('aria-pressed', x === to)); $('.count', el).textContent = note; picker.use(year); };
+        const use = (year, line) => { $$('.pickone button', el).forEach((x) => x.setAttribute('aria-pressed', x === to)); note = line; picker.use(year); };
         if (k === 'choose') opts.choose($('.sheet', el), (year) => { use(year, 'Your cards now show what you chose.'); to.focus({ preventScroll: true }); });
         else use(k === 'open' ? opts.open : w, k === 'open' ? 'These cards only count your public projects.' : opts.note);
       };

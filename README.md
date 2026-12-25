@@ -8,7 +8,7 @@ Your year in commits, as a story you can tap through and share. Made for phones,
 
 [![Four slides from the demo](screenshot.png)](https://baslefeber.github.io/commit-rewind/)
 
-You get your commit count, top projects, top languages, a month by month race between your projects, your busiest hour, your biggest days, the word you repeat most, your longest break and a builder type. The last slide has a 1080 x 1920 image for Instagram, X and LinkedIn.
+You get your commit count, top projects, top languages, a month by month race between your projects, your busiest hour, your biggest days, the word you repeat most, your longest break and a builder type. The last slide has up to nine cards to share, like your builder type, a nutrition label of your year and a city with a tower per project. Each comes in six colours.
 
 The link you share opens your year for your friends. They read it as yours ("This was octocat's 2026"), and the last slide has a Make yours button that takes them to the username form.
 
@@ -74,7 +74,7 @@ If you sign in for private repos:
 - It can read the repos you pick and can't change anything. The page asks GitHub for your commits, not for your files.
 - One small function swaps GitHub's sign-in code for a token, because GitHub wants a secret for that step. It stores and logs nothing. The code is in `server/index.ts`.
 - The token stays in your browser tab and is dropped as soon as your commits are in.
-- The cards show your real project names, private ones too, until you change that on the last slide. Look at the card before you share it.
+- One card, Project of the year, shows a real project name, also when that project is private, until you change that on the last slide. Your username is on every card unless you turn it off there. The card with ChatGPT and Claude topics shows what you filled in. Look at the card before you share it.
 - The link you share is the plain site address. Only the image and the text of your post hold your numbers, with the names you chose.
 
 The page from the command line has your project names and counts in it, but no commit messages apart from your most used word. Check the names before you share it, and use `--hide-names`, `hide` or `name` for anything private.
@@ -83,8 +83,9 @@ The page from the command line has your project names and counts in it, but no c
 
 - GitHub search gives at most 1,000 commits. If you have more public commits, the website uses your latest ones and shows GitHub's total. GitHub counts a commit again in every copy of a repo, so with copies around the total is an estimate (`~3,200`) or a minimum (`800+`).
 - GitHub search only looks at default branches, and allows a few lookups per minute.
-- Instagram has no share link for websites. On a phone the button opens your share sheet with the image, plus your link if the phone accepts both. On a computer it saves the image.
-- LinkedIn only takes a link, so save the image first if you want it in your post.
+- On a phone, Share opens your share sheet with only the image, because some apps drop it when text comes along. The address is on the card.
+- On a computer, the X and LinkedIn buttons copy the image before they open the site, so you can paste it into your post. If your browser does not allow that, the image is saved instead.
+- Instagram gets 1080 x 1920, the size of a story. X and LinkedIn get the middle 1080 x 1350, because a tall image is cut off or tiny there. If you change a card, keep everything to read between 340 and 1600 from the top.
 
 ## Turning on the sign-in
 

@@ -21,6 +21,9 @@ const SHAPES = [
 
 function hash(text) { let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; }
 
+/** The three colours of a name's cover, background first. */
+export const coverColors = (name) => PALETTES[(hash(name) >>> 8) % PALETTES.length];
+
 /** One cover per name. Two projects only share a drawing once every drawing has been used. */
 export function covers(names) {
   const taken = new Set(), out = { __proto__: null }; // a repo can be called __proto__ too
@@ -30,7 +33,7 @@ export function covers(names) {
     for (let i = 0; i < SHAPES.length && taken.has(shape); i++) shape = (shape + 1) % SHAPES.length;
     taken.add(shape);
     if (taken.size === SHAPES.length) taken.clear();
-    const [bg, a, b] = PALETTES[(h >>> 8) % PALETTES.length];
+    const [bg, a, b] = coverColors(n);
     out[n] = `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${bg}"/>${SHAPES[shape](a, b, bg)}</svg>`;
   }
   return out;

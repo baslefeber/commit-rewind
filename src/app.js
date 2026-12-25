@@ -216,27 +216,30 @@ function story(user, data, note) {
     return;
   }
   const isPrivate = (r) => !!data.repoInfo[r]?.private;
+  let signed = true; // the username is on the cards until somebody takes it off
   const make = (choices) => {
     const kept = applyChoices(data, choices), w = buildStats(kept.commits, { year, name: user, repoInfo: kept.repoInfo, hideWords: kept.hideWords });
     w.chats = chats && chatStats(chats, year, kept.hideWords);
     w.talks = talkTopics(talks, kept.hideWords);
+    w.unsigned = !signed;
     return w;
   };
   const choices = Object.fromEntries(repos.map((r) => [r, { use: true, name: realName(r) }]));
   const some = repos.some(isPrivate) && !repos.every(isPrivate);
-  // The link is the plain site: nobody else can open this story, and it should not say whose it is.
-  play(stage, make(choices), { link: SITE, friend: false, home: null, note: `Your cards show your real project names. Tap Choose to hide some.${note ? ` ${note}` : ''}`,
-    open: some ? make(Object.fromEntries(repos.map((r) => [r, { use: !isPrivate(r), name: realName(r) }]))) : null,
-    choose: (box, done) => chooser(box, { repos, total, data, choices, isPrivate }, () => done(make(choices))) });
+  const open = some ? make(Object.fromEntries(repos.map((r) => [r, { use: !isPrivate(r), name: realName(r) }]))) : null, whole = make(choices);
+  // The link is the plain site: nobody else can open this story.
+  play(stage, whole, { link: SITE, friend: false, home: null, note: `Tap Choose to leave out projects or your username.${note ? ` ${note}` : ''}`, named: { project: 'This card shows a real project name. Tap Choose to hide it.', word: 'This word may come from a private project name. Tap Choose to hide that name.' }, open,
+    choose: (box, done) => chooser(box, { repos, total, data, choices, isPrivate, user, signed }, (name) => { signed = name; for (const w of [whole, open]) if (w) w.unsigned = !name; done(make(choices)); }) });
 }
 
 /** The list on the last slide: leave a project out, rename it or hide its name. It changes choices when Done is tapped. */
-function chooser(box, { repos, total, data, choices, isPrivate }, done) {
+function chooser(box, { repos, total, data, choices, isPrivate, user, signed }, done) {
   const hiddenOnes = repos.filter(isPrivate);
   box.innerHTML = `<div class="plate tall" role="dialog" aria-label="Choose what to share"><div><h2>What to share</h2><p class="small">Untick a project to leave it out, or hide its name.</p></div>
     ${hiddenOnes.length ? '<button type="button" class="soft" id="all"></button>' : ''}
     <ul class="repos">${repos.map((r, i) => `<li data-i="${i}"><input type="checkbox" ${choices[r].use ? 'checked' : ''} aria-label="Count ${esc(r)}"><input class="name" type="text" maxlength="40" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Name on your cards for ${esc(r)}" value="${esc(choices[r].name)}">${isPrivate(r) ? '<button type="button" class="soft one"></button>' : ''}
       <small><span class="cut">${esc(r)}</span><span>${count(total[r], 'commit')}${isPrivate(r) ? ', private' : ''}</span></small></li>`).join('')}</ul>
+    <label class="small sign"><input type="checkbox" id="sign" ${signed ? 'checked' : ''}><span class="cut">Show my username, ${esc(user)}</span></label>
     <button type="button" class="btn" id="done">Done</button><button type="button" class="link" id="cancel">Cancel</button></div>`;
   const find = (q) => box.querySelector(q);
   const rows = [...box.querySelectorAll('.repos li')].map((li, i) => ({ li, repo: repos[i], use: li.querySelector('[type=checkbox]'), name: li.querySelector('.name'), one: li.querySelector('.one') }));
@@ -263,7 +266,7 @@ function chooser(box, { repos, total, data, choices, isPrivate }, done) {
   };
   const close = () => (box.innerHTML = '');
   find('#cancel').onclick = close;
-  find('#done').onclick = () => { Object.assign(choices, picked()); close(); done(); };
+  find('#done').onclick = () => { const name = find('#sign').checked; Object.assign(choices, picked()); close(); done(name); };
   refresh(); find('#done').focus({ preventScroll: true });
 }
 
