@@ -27,7 +27,7 @@ async function slide(what, wait = 3000) {
   await page.waitForTimeout(wait);
   return `data:image/png;base64,${(await page.screenshot()).toString('base64')}`;
 }
-const total = await slide('.total'), hours = await slide('#clock'), tools = await slide('.crew'), type = await slide('.type', 4800), end = await slide('.sharerow');
+const total = await slide('.total'), hours = await slide('#clock'), word = await slide('.fixes'), tools = await slide('.crew'), type = await slide('.type', 4800), end = await slide('.sharerow');
 
 const sheet = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 const framed = (src, style) => `<img src="${src}" style="position:absolute;border:6px solid #0b0b0b;border-radius:30px;width:240px;${style}">`;
@@ -35,7 +35,7 @@ await sheet.setContent(`<link href="https://fonts.googleapis.com/css2?family=Arc
   <body style="margin:0;background:#f02d9b;overflow:hidden;font-family:Archivo;color:#fff;width:1200px;height:630px;position:relative">
   <div style="position:absolute;left:64px;top:128px;font-weight:900;font-stretch:115%;font-size:104px;line-height:.92;letter-spacing:-5px">Commit<br>Rewind</div>
   <div style="position:absolute;left:68px;top:360px;font-weight:700;font-size:34px;line-height:1.2">Your year on GitHub, as a<br>story to tap through.<br>Private repos count too.</div>
-  ${framed(total, 'left:592px;top:92px;transform:rotate(-7deg)')}${framed(tools, 'left:942px;top:80px;transform:rotate(7deg)')}${framed(type, 'left:780px;top:44px')}</body>`);
+  ${framed(total, 'left:592px;top:92px;transform:rotate(-7deg)')}${framed(word, 'left:942px;top:80px;transform:rotate(7deg)')}${framed(type, 'left:780px;top:44px')}</body>`);
 await fontReady(sheet);
 await sheet.screenshot({ path: join(ROOT, 'og.png') });
 
