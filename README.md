@@ -112,7 +112,7 @@ The page from the command line has your project names and counts in it, but no c
 
 - GitHub search gives at most 1,000 commits. If you have more public commits, the website uses your latest ones and the total is an estimate (`~3,200`), because GitHub counts a commit again in every copy of a repo. With private repos added, or when GitHub stops halfway, it is a minimum (`800+`). Merges are left out.
 - GitHub search only looks at default branches, and allows about ten lookups per minute. What AI tools made in your repos takes a few more of those. With many hundreds of commits it may not fit, and then the last slide says so. Reload the page after a minute and it goes on where it stopped.
-- On a phone, Share image opens your share sheet with only the image, because some apps drop it when text comes along. The address is on the card, and Copy link gives you one that people can tap. Save shows the finished card, so you can press and hold it to save it to your photos.
+- On a phone, Share image opens your share sheet with only the image, because some apps drop it when text comes along. The address is on the card, and Copy link gives you one that people can tap. X and LinkedIn open a post with your link, and the picture in that post is your builder type. Save shows the finished card, so you can press and hold it to save it to your photos.
 - On a computer, the X and LinkedIn buttons copy the image before they open the site, so you can paste it into your post. If your browser does not allow that, the image is saved instead.
 - Instagram gets 1080 x 1920, the size of a story. X and LinkedIn get the middle 1080 x 1350, because a tall image is cut off or tiny there. If you change a card, keep everything to read between 340 and 1600 from the top.
 

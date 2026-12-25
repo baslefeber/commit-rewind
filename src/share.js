@@ -65,13 +65,13 @@ const ICON = {
 };
 
 /**
- * Fills row with the buttons. A phone gets one big Share, because its share sheet hands the image to any app. Elsewhere there is a button per site.
+ * Fills row with the buttons. A phone gets one big Share, because its share sheet hands the image to any app, and X and LinkedIn for a quick post with the link. Elsewhere those two bring the image along.
  * byName is for typeLink, picker holds the card that is chosen, say shows a line under the buttons, with a link when it gets one, and clears it when it gets nothing. done is true when it worked.
  */
 export function shareRow(row, byName, say, friend, picker) {
   const phone = matchMedia('(pointer: coarse)').matches;
   row.classList.toggle('phone', phone);
-  row.innerHTML = (phone ? [['share', 'Share image'], ['save', 'Save'], ['link', 'Copy link']] : [['x', 'X'], ['linkedin', 'LinkedIn'], ['copy', 'Copy image'], ['save', 'Save'], ['link', 'Copy link']])
+  row.innerHTML = (phone ? [['share', 'Share image'], ['x', 'X'], ['linkedin', 'LinkedIn'], ['save', 'Save'], ['link', 'Copy link']] : [['x', 'X'], ['linkedin', 'LinkedIn'], ['copy', 'Copy image'], ['save', 'Save'], ['link', 'Copy link']])
     .map(([k, n]) => `<button type="button" data-to="${k}">${ICON[k] || ''}<span>${n}</span></button>`).join('');
   // Made ahead of time: phones only open the share sheet straight after a tap, with no waiting in between.
   let story, post, turn = 0, failed = false, asked = false; // asked: somebody tapped before the image was there
@@ -105,6 +105,10 @@ export function shareRow(row, byName, say, friend, picker) {
       if (!ok) return say(`Copying did not work here. The link is ${url}`);
       return did(`Copied. ${friend ? '' : 'Send this to somebody and see what you two are. '}${url.includes('?u=') ? 'It shows the builder type and leads to this public year.' : 'It only shows the builder type, no name or numbers.'}`);
     }
+    const page = encodeURIComponent(typeLink(picker.w, byName));
+    const url = { x: `https://x.com/intent/post?text=${encodeURIComponent(picker.text())}&url=${page}`, linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${page}` }[to], name = to === 'x' ? 'X' : 'LinkedIn';
+    // A phone only opens another app straight after a tap, so there is no time to copy the image first. The link brings its own picture.
+    if (phone && url) { open(url, '_blank', 'noopener'); return did('Your link shows the builder type. Want this card in the post? Use Share image.', { url, text: `Open ${name}` }); }
     if (failed) draw();
     if (!story) { asked = true; return say('The image is almost ready. Tap again in a second.'); }
     if (to === 'save') { if (phone) return hold(story); save(story); return did(nextStep('saved', friend)); }
@@ -114,11 +118,9 @@ export function shareRow(row, byName, say, friend, picker) {
       return hold(story);
     }
     // X and LinkedIn take no image from a website, so it goes on the clipboard, and into a file where that is not allowed.
-    const page = encodeURIComponent(typeLink(picker.w, byName)), image = post;
-    const url = { x: `https://x.com/intent/post?text=${encodeURIComponent(picker.text())}&url=${page}`, linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${page}` }[to];
-    const copied = await copyImage(image);
+    const image = post, copied = await copyImage(image);
     if (!copied) save(image);
-    did(nextStep(!copied ? 'attach' : url ? 'copied' : 'taken', friend), url && { url, text: to === 'x' ? 'Open X' : 'Open LinkedIn' }); // the link is for a browser that stops the new tab
+    did(nextStep(!copied ? 'attach' : url ? 'copied' : 'taken', friend), url && { url, text: `Open ${name}` }); // the link is for a browser that stops the new tab
     if (url) setTimeout(() => open(url, '_blank', 'noopener'), 600); // long enough to read the line above, short enough for the browser to allow it
   };
 }

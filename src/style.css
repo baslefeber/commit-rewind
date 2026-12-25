@@ -219,7 +219,7 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 #reply{flex:none;margin-top:8px;padding:0 20px;font-weight:900}
 #reply .cut{display:block;padding:.06em 0 .12em}
 .sharerow{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:8px}
-.sharerow.phone{grid-template-columns:1fr 70px 74px}
+.sharerow.phone{grid-template-columns:repeat(4,1fr)}.phone [data-to=share]{grid-column:1/-1;min-height:52px}
 .sharerow [data-to=share]{background:var(--lime);color:var(--ink);border-radius:99px;font-size:19px;font-weight:900}
 .sharerow [data-to=share]:active{background:var(--lime);transform:scale(.97)}
 .sharerow.second [data-to=share]{background:#fff}
@@ -283,5 +283,5 @@ section:has(>.sheet .plate){overflow:hidden}
 /* A phone on its side has no room for a list inside the panel, so the whole panel scrolls. */
 @container(max-height:500px){.sheet{top:calc(var(--st) + 56px);justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain}.sheet .plate{flex:none;margin-top:0}.sheet .repos{overflow:visible;flex:none}.sheet img{max-height:80cqh}}
 /* A small phone: the card is what it is all about, so the buttons around it give way. */
-@container(max-height:700px){.cards{flex-basis:200px}#reply{min-height:48px;margin-top:4px}.sharerow button{min-height:48px;grid-auto-flow:column;justify-content:center;gap:6px}.tint,.sharerow,.say{margin-top:4px}.act .text{min-height:32px}.credit{margin-bottom:-24px}}
+@container(max-height:700px){.sharerow.phone{grid-template-columns:.62fr 1.05fr .9fr 1.1fr}.sharerow span{white-space:nowrap}.cards{flex-basis:200px}#reply{min-height:48px;margin-top:4px}.sharerow button{min-height:48px;grid-auto-flow:column;justify-content:center;gap:6px}.tint,.sharerow,.say{margin-top:4px}.act .text{min-height:32px}.credit{margin-bottom:-24px}}
 section>.pickone button{min-height:42px;font-size:15px}
