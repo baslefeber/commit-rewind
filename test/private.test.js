@@ -106,6 +106,12 @@ test('the server only answers the site and never returns the refresh token', asy
   const good = { code: 'abcdefghij12', verifier: 'v'.repeat(43) };
   assert.equal((await ask('https://evil.test', good)).status, 403); assert.equal((await ask('https://site.test', { code: 'x' })).status, 400);
   assert.deepEqual(await (await ask('https://site.test', good)).json(), { token: 'tok' });
+  // GitHub that never answers, and GitHub with a page instead of an answer.
+  const alive = setInterval(() => {}, 50), late = () => handle(new Request('https://fn.test', { method: 'POST', headers: { origin: 'https://site.test' }, body: JSON.stringify(good) }), env, 20);
+  globalThis.fetch = (u, o) => new Promise((ok, no) => o.signal.addEventListener('abort', () => no(o.signal.reason)));
+  const res = await late(); clearInterval(alive);
+  assert.equal(res.status, 502); assert.equal(res.headers.get('access-control-allow-origin'), 'https://site.test');
+  globalThis.fetch = async () => new Response('<html>'); assert.equal((await late()).status, 502);
 });
 test('short parts and accents in a hidden name stay hidden', () => {
   const words = (repo) => applyChoices({ commits: [{ repo, date: '2026-05-01', subject: 'x' }], repoInfo: { [repo]: { private: true } } }, {}).hideWords;
