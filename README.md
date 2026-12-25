@@ -40,7 +40,7 @@ Signed in, you can switch it off with "Count what AI tools committed" under Choo
 
 On the first screen, tap "Sign in with GitHub". GitHub first asks you to sign in, and the first time also which repos it may read. It can never change them. Your year starts right away, with your real project names. Only you see it. On the last slide, before you share, you can switch the cards to your public projects only, leave projects out, rename them or hide private names. A card says it when it shows a private name, or a word that is only in your private commits, with a button to hide it right there. Once a private name is hidden, the most used word no longer comes from what that project's commits say. If you picked too few repos, "Pick other repos" under Choose brings you back to GitHub's list.
 
-Phones like to reload a tab after you have been in another app, so your year stays in that tab, with the project names and commit messages in it. It is gone when you tap "Forget this year" or close the tab, unless your browser reopens that tab within two hours. After that the page drops it. The token is not kept.
+Phones like to reload a tab after you have been in another app, so your year stays in that tab, with the project names and commit messages in it. It is gone when you tap "Forget this year" or close the tab, unless your browser reopens that tab within two hours. After that it is dropped the next time you open the start page or the demo. The token is not kept.
 
 Rather not sign in? You can also run it on your own computer, so nothing leaves it.
 
@@ -88,7 +88,7 @@ There is no tracking and nothing is stored on a server. Public commits stay in t
 If you sign in for private repos:
 
 - It can read the repos you pick and can't change anything. The page asks GitHub for the commits in those repos, not for your files. It looks through all of them to find the ones AI tools made for you, and drops the commits of other people right away.
-- One small function swaps GitHub's sign-in code for a token, because GitHub wants a secret for that step. It stores and logs nothing. The code is in `server/index.ts`.
+- One small function swaps GitHub's sign-in code for a token, because GitHub wants a secret for that step. Its code stores and logs nothing. The host may keep standard request logs, like the time of a request. The code is in `server/index.ts`.
 - The token stays in your browser tab and is dropped as soon as your commits are in. When GitHub stops halfway, it stays until you choose to try the rest again or go on. A tab that is closed before that and reopened later drops it after 15 minutes.
 - One card, Project of the year, shows a real project name, also when that project is private, until you change that on the last slide. Two cards show your most used word, which can come from a private project. Your username is on every card unless you turn it off there, and then a project that has your username in its name is not printed either. The card with ChatGPT and Claude topics shows what you filled in. Look at the card before you share it.
 

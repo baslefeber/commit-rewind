@@ -36,8 +36,8 @@ export function toolOf({ login, name, email }) {
   return byAccount.get(login?.toLowerCase()) || byEmail.get(email?.toLowerCase()) || byAccount.get(loginIn(email)) || byAccount.get(app.toLowerCase());
 }
 
-/** Everybody on a co-author line of a commit message, as { name, email }. */
-export const coAuthors = (message) => [...message.matchAll(/^[ \t]*co-authored-by:[ \t]*(.*?)[ \t]*<([^<>\n]+)>/gim)].map((m) => ({ name: m[1], email: m[2].trim() }));
+/** Everybody on a co-author line of a commit message, as { name, email }. Anybody can write such a message, so the pattern has to stay fast on any text. */
+export const coAuthors = (message) => [...message.matchAll(/^[ \t]*co-authored-by:([^<\n]*)<([^<>\n]+)>/gim)].map((m) => ({ name: m[1].trim(), email: m[2].trim() }));
 
 /** True for an app like dependabot, or the account GitHub commits with when somebody presses a button there. */
 export const isApp = ({ login, name, email }) => /\[bot\]/i.test(`${login} ${name} ${email}`) || (login ? login === 'web-flow' : email?.toLowerCase() === 'noreply@github.com');

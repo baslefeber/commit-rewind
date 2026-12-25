@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Reads your local git repos and writes one HTML file. Nothing leaves your computer.
+// Reads your local git repos and writes one HTML file. Your commits stay on your computer. The file loads its font from Google.
 import { execFile } from 'node:child_process';
-import { existsSync, openAsBlob, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, openAsBlob, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,8 @@ import { buildStats } from '../src/stats.js';
 import { coAuthors, isApp, loginIn, toolOf } from '../src/tools.js';
 
 const run = promisify(execFile), root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const git = async (dir, ...args) => (await run('git', ['-C', dir, ...args], { maxBuffer: 1 << 30, env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' } })).stdout;
+// A repo can bring its own git settings, and this one would start a program from there.
+const git = async (dir, ...args) => (await run('git', ['-c', 'log.showSignature=false', '-C', dir, ...args], { maxBuffer: 1 << 30, env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' } })).stdout;
 // Every branch, but not the stash or notes: git keeps those as commits too.
 const ALL = ['--exclude=refs/stash', '--exclude=refs/notes/*', '--all'];
 const HELP = `commit-rewind [folder ...]
@@ -107,12 +108,15 @@ function page(w) {
     .replace(/<!-- npm run pages.*\n/, '').replace(/<script (id="heal"|type="importmap").*\n/g, '').replace(/<script type="module" src="src\/app\.js[^>]*><\/script>/, () => `<script type="module">\n${code}\nconst w = ${json};\nplay(document.getElementById('stage'), w, { home: SITE, local: true, badge: true, note: 'Counted from local git history, merges left out.' });\n</script>`);
 }
 
+/** Text from a repo for in a terminal, without the codes that a terminal acts on. */
+const plain = (text) => String(text).replace(/\p{C}/gu, '');
+
 /** Says which commits by AI tools are not in the year, and what to do when they should be. */
 function leftOut(lost) {
   const some = (n) => `${n} ${n === 1 ? 'commit' : 'commits'} by AI tools`, strange = lost.filter((r) => !r.you);
-  for (const r of lost.filter((x) => x.you)) console.warn(`Left out ${some(r.left)} in ${r.name}. ${r.shallow ? 'It is a shallow clone, so nobody can tell whose repo it is. Run git fetch --unshallow there.'
-    : `Other people made at least as many commits there as you. If ${r.top} is you too, add --author ${r.top}`}`);
-  if (strange.length) console.warn(`Left out ${some(strange.reduce((n, r) => n + r.left, 0))} in ${strange.length === 1 ? strange[0].name : `${strange.length} repos (${strange.slice(0, 5).map((r) => r.name).join(', ')}${strange.length > 5 ? ' and more' : ''})`}, because you have no commits of your own there. Is it yours? Put "mine": true for it in the config, see the readme.`);
+  for (const r of lost.filter((x) => x.you)) console.warn(`Left out ${some(r.left)} in ${plain(r.name)}. ${r.shallow ? 'It is a shallow clone, so nobody can tell whose repo it is. Run git fetch --unshallow there.'
+    : `Other people made at least as many commits there as you. ${/^[\w.+@-]+$/.test(r.top) ? `If ${r.top} is you too, add --author ${r.top}` : 'If one of them is you too, add that address with --author.'}`}`);
+  if (strange.length) console.warn(`Left out ${some(strange.reduce((n, r) => n + r.left, 0))} in ${strange.length === 1 ? plain(strange[0].name) : `${strange.length} repos (${strange.slice(0, 5).map((r) => plain(r.name)).join(', ')}${strange.length > 5 ? ' and more' : ''})`}, because you have no commits of your own there. Is it yours? Put "mine": true for it in the config, see the readme.`);
 }
 
 async function main() {
@@ -156,6 +160,7 @@ async function main() {
   if (!w) throw new Error(`No commits in ${year} by ${[...emails].join(', ')}. Used another email? Add it with --author.`);
   if (o.chats) { const blob = await openAsBlob(o.chats); w.chats = chatStats(await readExport(new File([blob], basename(o.chats))), year); }
   const out = resolve(o.out || `rewind-${year}.html`);
+  if (!o.out && lstatSync(out, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${out} is a link to another file. Remove it, or choose a file with --out.`);
   writeFileSync(out, page(w));
   console.log(`${w.total} ${w.total === 1 ? 'commit' : 'commits'} in ${w.repos} ${w.repos === 1 ? 'repo' : 'repos'}${w.typed ? `, ${w.typed} of them by AI tools` : ''}. Open this in your browser:\n${out}`);
 }

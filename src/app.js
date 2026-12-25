@@ -146,7 +146,7 @@ const PUBLIC = (user, error) => `<form><label for="user" class="small">Your GitH
 /** With the sign-in on, both ways are on one screen, the one that sees everything first. With ?public in the address the username comes first. */
 const SIGN = (look) => `<button type="button" class="${look}" id="signin">Sign in with GitHub</button>
     <p class="small">Free. GitHub asks you to sign in, and then which repos to count, private ones too. It can only read.</p>
-    <details class="small"><summary>What we read, and what GitHub says</summary><p>We read dates, commit messages and project names, not your code. A commit is one saved change. The ones that AI tools like Claude or Lovable made for you count too. It all goes from GitHub to this tab. It is gone when you close the tab, unless your browser reopens it within two hours. GitHub may say that the app can act on your behalf. That is its standard text for apps like this. All this one can do is read.</p></details>`;
+    <details class="small"><summary>What we read, and what GitHub says</summary><p>We read dates, commit messages and project names. The permission on GitHub covers your code too, but this page never asks for it. A commit is one saved change. The ones that AI tools like Claude or Lovable made for you count too. It all goes from GitHub to this tab. It is gone when you close the tab, unless your browser reopens it within two hours. GitHub may say that the app can act on your behalf. That is its standard text for apps like this. All this one can do is read.</p></details>`;
 const NAME = (user, error, look) => `<form class="one">${INPUT(user, true)}<button class="${look}" id="public">Show</button><p class="small err" role="alert">${esc(error)}</p></form>`;
 const BOTH = (user, error) => `${params.has('public') ? `<p class="small">Type your GitHub username. No login needed.</p>${NAME(user, error, 'btn')}<p class="or small"><span>or count private repos too</span></p>${SIGN('soft pill')}`
     : `${SIGN('btn')}<p class="or small"><span>or only public commits, no login</span></p>${NAME(user, error, 'soft')}`}
@@ -375,7 +375,7 @@ async function comeBack() {
 // Back from the first screen to a story that is not there any more.
 addEventListener('popstate', () => { if (!$('#top')) location.reload(); });
 
-if (params.has('demo')) { signOut(); start(demo(year)); }
+if (params.has('demo')) { signOut(); if (canSignIn) keptYear(); start(demo(year)); }
 else if (!await comeBack()) {
   const kept = canSignIn && keptYear(); // always asked for, because that drops a year that is too old
   if (kept && !linked && !params.has('year')) { ({ year } = kept); Object.assign(talks, kept.talks); chats = kept.chats || null; story(kept); }

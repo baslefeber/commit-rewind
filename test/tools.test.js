@@ -9,7 +9,7 @@ const { DESIGNS, aiPart, lineUp, toolJoke, toolNames } = await import('../src/ca
 const { fetchCommits } = await import('../src/github.js');
 const { addPublic, fetchPrivate, keepYear, keptYear, withoutTools } = await import('../src/private.js');
 const { buildStats } = await import('../src/stats.js');
-const { sortOut, toolOf } = await import('../src/tools.js');
+const { coAuthors, sortOut, toolOf } = await import('../src/tools.js');
 const later = globalThis.setTimeout; globalThis.setTimeout = (f, ms) => later(f, ms / 500); // waiting takes no time here
 beforeEach(() => Object.keys(mem).forEach((k) => delete mem[k]));
 const json = (b, status = 200, headers = {}) => new Response(JSON.stringify(b), { status, headers });
@@ -149,4 +149,11 @@ test('the command line counts tools in your own repos, and with your name on it 
     execFileSync('git', ['init', '-q', join(dir, 'theirs')], { stdio: 'pipe' }); commit('theirs', ...claude, 'all by a tool', 11); assert.equal(run().typed, 1);
     writeFileSync(join(dir, 'c.json'), '{"projects":{"theirs":{"mine":true}}}'); assert.equal(run('--config', join(dir, 'c.json')).typed, 2);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a commit message with endless spaces does not freeze the page', () => {
+  const start = performance.now();
+  for (const text of [`Co-authored-by:${' '.repeat(60000)}`, `Co-authored-by: ${'a '.repeat(30000)}`, `${' '.repeat(60000)}x`, 'Co-authored-by: a <'.repeat(5000)]) coAuthors(text);
+  assert.ok(performance.now() - start < 500);
+  assert.deepEqual(coAuthors('Fix\n\nCo-authored-by:   Robin B  <robin@example.com>'), [{ name: 'Robin B', email: 'robin@example.com' }]);
 });
