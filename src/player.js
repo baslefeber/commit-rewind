@@ -17,8 +17,9 @@ const RAINBOW = [[C.red, C.pink], [C.lime, C.blue], [C.mag, C.yel], [C.blue, C.m
 export const coverRows = (year) => `<div class="rows" aria-hidden="true">${RAINBOW.map(([c, t], i) => `<span style="--c:${c};--t:${t};--i:${i}"><b>${year}</b></span>`).join('')}</div>`;
 
 /** The bottom row of the last slide. A page made by the command line only gets a small link, the rest get a big Make yours. */
-function endButtons({ home, local }) {
+function endButtons({ home, local, addPrivate }) {
   const again = (cls) => `<button class="${cls}" id="again">Replay</button>`;
+  if (addPrivate) return `<button class="btn more" data-private>Add private repos</button>${again('btn quiet')}`;
   if (!home) return again('btn');
   if (local) return `${again('btn')}<a class="mini" href="${esc(home)}" target="_blank" rel="noopener">Make yours online</a>`;
   return `<a class="btn" href="${esc(home)}">Make yours</a>${again('btn quiet')}`;
@@ -162,7 +163,7 @@ export function play(stage, w, opts) {
   const all = slides(w, opts), n = all.length;
   const title = opts.friend ? `This was ${w.name}'s ${w.year}.` : `${w.name}, this was your ${w.year}.`;
   stage.innerHTML = `<div id="top"><div id="bars">${'<i><b></b></i>'.repeat(n)}</div><div><span class="cut">${esc(w.name)}, ${w.year} rewind</span><button id="mute" aria-label="Turn sound off">${speaker()}</button></div></div>
-    <section class="intro on" style="--bg:#0b0b0b">${coverRows(w.year)}<div class="plate"><h2 style="overflow-wrap:anywhere;font-size:calc(var(--u)*${Math.max(5.5, Math.min(11, 112 / Math.max(...title.split(/\s+/).map((x) => x.length))))})">${esc(title)}</h2><p>Turn your sound on.</p><button class="btn" id="go">Start</button></div></section>
+    <section class="intro on" style="--bg:#0b0b0b">${coverRows(w.year)}<div class="plate"><h2 style="overflow-wrap:anywhere;font-size:calc(var(--u)*${Math.max(5.5, Math.min(11, 112 / Math.max(...title.split(/\s+/).map((x) => x.length))))})">${esc(title)}</h2><p>${opts.addPrivate ? `This is only your public work, ${totalText(w)} ${w.total === 1 ? 'commit' : 'commits'}.` : 'Turn your sound on.'}</p><button class="btn" id="go">Start</button>${opts.addPrivate ? '<button class="soft pill" data-private>Add my private repos</button>' : ''}</div></section>
     ${all.map((s) => `<section tabindex="-1" class="${s.cls || ''}" style="--bg:${s.bg};--fg:${s.dark ? C.ink : '#fff'}">${s.html}</section>`).join('')}`;
   const els = $$('section', stage), bars = $$('#bars b', stage), head = $('#top', stage), mute = $('#mute', stage);
   let cur = -1, t = 0, last = 0, held = false, queued = 0, down = 0, startX = 0, holdTimer = 0;
@@ -205,6 +206,7 @@ export function play(stage, w, opts) {
   mute.onclick = () => { setMuted(!isMuted()); mute.innerHTML = speaker(); mute.setAttribute('aria-label', isMuted() ? 'Turn sound on' : 'Turn sound off'); };
   $('#go', stage).onclick = () => { boot(); resume(); go(0); };
   $('#again', stage).onclick = () => go(0);
+  $$('[data-private]', stage).forEach((b) => (b.onclick = opts.addPrivate));
   requestAnimationFrame(frame);
   return { go, count: n };
 }

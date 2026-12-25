@@ -33,7 +33,7 @@ function start(w, user) {
   if (user) history.replaceState({ mine: !friend }, '', `?u=${user}&year=${year}`);
   const note = !user ? 'This is a made-up person. Try it with your own username.'
     : friend ? `This was ${w.name}'s ${year}, counted from public commits on GitHub.` : 'Counted from public commits on GitHub.';
-  play(stage, w, { link, note, friend, home: friend || !user ? home() : null });
+  play(stage, w, { link, note, friend, home: friend || !user ? home() : null, addPrivate: canSignIn && user && !friend ? signInNow : null });
 }
 
 async function copy(text) {
@@ -104,40 +104,42 @@ function empty(user) {
     <p class="small">There are no public commits by <b>${esc(user)}</b>. ${canSignIn ? 'If your work is in private repos, sign in and pick the ones to count.' : 'Private repos never show up here.'}</p>
     ${canSignIn ? '<button class="btn" id="private">Count private repos too</button>' : `<p class="small">You can still make this year on a computer, private repos included. You need git and Node 20 or newer. Change ~/code to the folder with your projects.</p>${commandBox()}`}
     <button class="link" id="back">Try another username</button>`);
-  if (canSignIn) $('#private').onclick = () => restart('private'); else wireCopy();
+  if (canSignIn) $('#private').onclick = signInNow; else wireCopy();
   $('#back').onclick = () => { restart('public'); $('#user').focus(); };
 }
 
 const PUBLIC = (user, error) => `<form><label for="user" class="small">Your GitHub username. No login needed.</label><input id="user" name="user" value="${esc(user)}" placeholder="octocat" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
     <p class="small err" role="alert">${esc(error)}</p><button class="btn">Show my year</button></form>
     ${chatButton}<p class="small">Curious first? <a href="?demo">See a demo</a>.</p>`;
-const PRIVATE = (error) => (canSignIn
-  ? `<p class="small">Sign in with GitHub and pick the repos to count. It can read them, never change them. You choose which names to show.</p>
-    <p class="small err" role="alert">${esc(error)}</p><button class="btn" id="signin">Sign in with GitHub</button>
-    <p class="small">Rather not sign in? <a href="https://github.com/baslefeber/commit-rewind#private-repos">Run it on your computer</a>.</p>`
-  : `<p class="small">This runs on your own computer, so your code stays there. You need git and Node 20 or newer. Change ~/code to the folder with your projects.</p>${commandBox()}
-    <p class="small">It makes one page you can open or send to your phone. <a href="https://github.com/baslefeber/commit-rewind#private-repos">How it works</a></p>`);
+const PRIVATE = () => `<p class="small">This runs on your own computer, so your code stays there. You need git and Node 20 or newer. Change ~/code to the folder with your projects.</p>${commandBox()}
+    <p class="small">It makes one page you can open or send to your phone. <a href="https://github.com/baslefeber/commit-rewind#private-repos">How it works</a></p>`;
 
-/** The first screen. tab is public or private. */
+const signInNow = () => signIn(SIGN_IN, year).catch((e) => { const err = $('.err'); if (err) err.textContent = explain(e); });
+/** With the sign-in on, both ways are on one screen, the one that sees everything first. */
+const BOTH = (user, error) => `<button type="button" class="btn" id="signin">Sign in with GitHub</button>
+    <p class="small">Counts your private and public repos. You pick which ones, and it can only read them.</p>
+    <p class="or small"><span>or only public commits, no login</span></p>
+    <form><input id="user" name="user" value="${esc(user)}" placeholder="GitHub username" aria-label="Your GitHub username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <button class="soft" id="public">Show public only</button><p class="small err" role="alert">${esc(error)}</p></form>
+    ${chatButton}<p class="small"><a href="?demo">See a demo</a> or <a href="https://github.com/baslefeber/commit-rewind#private-repos">run it on your computer</a></p>`;
+
+/** The first screen. tab is public or private, for when the sign-in is off. */
 function form({ tab = 'public', error = '', user = '' } = {}) {
   const theirs = validUser(user) && openedFromLink(linked, user, history.state);
   screen(`<h2 style="overflow-wrap:anywhere">${theirs ? `${esc(user)}'s` : 'Your'} ${year} in commits</h2>
-    <div class="pickone" role="group" aria-label="Which commits to count">${[['public', 'Public only'], ['private', 'Private too']].map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
-    ${tab === 'public' ? PUBLIC(user, error) : PRIVATE(error)}`);
-  $('.pickone').onclick = (e) => {
+    ${canSignIn ? BOTH(user, error) : `<div class="pickone" role="group" aria-label="Which commits to count">${[['public', 'Public only'], ['private', 'Private too']].map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
+    ${tab === 'public' ? PUBLIC(user, error) : PRIVATE()}`}`);
+  if (canSignIn) $('#signin').onclick = signInNow;
+  else $('.pickone').onclick = (e) => {
     const to = e.target.closest('button')?.dataset.tab;
     if (to && to !== tab) { form({ tab: to }); $(`[data-tab=${to}]`).focus(); }
   };
-  if (tab === 'private') {
-    if (!canSignIn) return wireCopy();
-    $('#signin').onclick = () => signIn(SIGN_IN, year).catch((e) => ($('.err').textContent = explain(e)));
-    return;
-  }
-  const err = $('.err'), btn = $('form .btn'), tabs = $('.pickone');
+  if (!canSignIn && tab === 'private') return wireCopy();
+  const err = $('.err'), btn = $('form button:not([type=button])'), label = btn.textContent, other = $('.pickone') || $('#signin');
   wireChats(err);
   const load = async (u) => {
     if (!validUser(u)) { err.textContent = 'That is not a GitHub username.'; return; }
-    err.textContent = ''; btn.disabled = tabs.inert = true; btn.textContent = 'Counting commits...';
+    err.textContent = ''; btn.disabled = other.inert = true; btn.textContent = 'Counting commits...';
     try {
       const { commits, repoInfo, total, about } = await fetchCommits(u, year, (n) => (btn.textContent = `${n} commits so far...`));
       const w = buildStats(commits, { year, name: u, total, about, repoInfo });
@@ -146,7 +148,7 @@ function form({ tab = 'public', error = '', user = '' } = {}) {
       w.chats = chats && mine ? chatStats(chats, year) : null;
       w.talks = mine ? talkTopics(talks) : null;
       start(w, u);
-    } catch (e) { btn.disabled = tabs.inert = false; btn.textContent = 'Show my year'; $('h2').textContent = `Your ${year} in commits`; err.textContent = explain(e); }
+    } catch (e) { btn.disabled = other.inert = false; btn.textContent = label; $('h2').textContent = `Your ${year} in commits`; err.textContent = explain(e); }
   };
   $('form').onsubmit = (e) => { e.preventDefault(); load($('#user').value.trim().replace(/^@/, '')); };
   if (user) load(user);

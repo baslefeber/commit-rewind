@@ -17,7 +17,7 @@ The link you share opens your year for your friends. They read it as yours ("Thi
 | Source | How | What it sees |
 | --- | --- | --- |
 | GitHub | Type a username on the website, no login | Public commits only |
-| GitHub, private too | Tap Private too and sign in with GitHub | The repos you pick, read-only, plus your public commits |
+| GitHub, private too | Tap "Sign in with GitHub" | The repos you pick, read-only, plus your public commits |
 | Any git repo | Run it on your computer | Private repos too, from GitHub, GitLab or anywhere else |
 | ChatGPT or Claude | Tap its button, send the question, paste the answer back, it's optional | The five topics in the answer you paste |
 | ChatGPT or Claude export | Add your data export instead | How many chats, when, and one word from the titles |
@@ -26,7 +26,7 @@ ChatGPT and Claude don't let other sites read your chats, so there is no real co
 
 ## Private repos
 
-On the first screen, tap "Private too" and sign in with GitHub. You pick the repos it may read, and it can never change them. Then you choose which project names to show. On the last slide you can still switch the share cards to your public commits only.
+On the first screen, tap "Sign in with GitHub". You pick the repos it may read, and it can never change them. Then you choose which project names to show. On the last slide you can still switch the share cards to your public commits only.
 
 Rather not sign in? You can also run it on your own computer, so nothing leaves it.
 

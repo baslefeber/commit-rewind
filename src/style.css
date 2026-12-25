@@ -200,3 +200,9 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .soft:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
 #ai textarea{-webkit-user-select:text;user-select:text;touch-action:auto;width:100%;border:0;border-radius:18px;padding:12px 16px;font:600 16px/1.35 Archivo,Arial,sans-serif;background:#fff;color:var(--ink);resize:none}
 #ai:has(#answer)~p{display:none}
+/* sign in first, a username second */
+.plate .or{display:flex;align-items:center;gap:10px;opacity:.75}
+.plate .or::before,.plate .or::after{content:"";flex:1;height:1px;background:#ffffff55}
+form .soft,.soft.pill{min-height:48px;border-radius:99px;font-size:16px}
+.soft:disabled{opacity:.6;cursor:default}
+.act .btn.more{flex:2}
