@@ -8,7 +8,7 @@ Your year in commits, as a story you can tap through and share. Made for phones,
 
 [![Four slides from the demo](screenshot.png)](https://baslefeber.github.io/commit-rewind/)
 
-You get your commit count, your languages, your busiest hour and day, your new repos, your top project, a month by month race between your projects, the word you repeat most, your longest break, the projects that are still waiting for you and a builder type. The last slide has up to nine cards to share, like your builder type, a nutrition label of your year and a city with a tower per project. Each comes in six colours.
+You get your commit count, your languages, your busiest hour and day, your new repos, your top project, a month by month race between your projects, the word you repeat most, what your AI tools made, your longest break, the projects that are still waiting for you and a builder type. The last slide has up to ten cards to share, like your builder type, a nutrition label of your year and a city with a tower per project. Each comes in six colours.
 
 Copy link gives you a link to the page about your builder type, where friends can start their own. What it says about you depends on how you made your year, see [what a link reveals](#what-a-link-reveals). Copy profile badge gives you a small picture of your type for the README of your GitHub profile.
 
@@ -16,13 +16,25 @@ Copy link gives you a link to the page about your builder type, where friends ca
 
 | Source | How | What it sees |
 | --- | --- | --- |
-| GitHub | Type a username on the website, no login | Public commits only |
+| GitHub | Type a username on the website, no login | Public commits only, yours and those of AI tools in your own repos |
 | GitHub, private too | Tap "Sign in with GitHub" | The repos you pick, read-only, plus your public commits |
 | Any git repo | Run it on your computer | Private repos too, from GitHub, GitLab or anywhere else |
 | ChatGPT or Claude | Tap its button, send the question, paste the answer back, it's optional | The five topics in the answer you paste |
 | ChatGPT or Claude export | Add your data export instead | How many chats, how long and when. Titles and messages are dropped right away |
 
 ChatGPT and Claude don't let other sites read your chats, so there is no real connect button. The website opens them with a question filled in, and you bring the answer back. It is what the assistant remembers, not a count. For exact numbers, ask for an export of your data in their settings.
+
+## Commits by AI tools
+
+Claude, Lovable, Cursor, Copilot, Codex, Replit, v0, Bolt, Devin, Jules and a few more often commit under their own account. If you build with them, those commits are your work too, so they count:
+
+- In repos you own, all of them count, unless a commit names another GitHub user and not you. In a fork they don't, because that is full of commits made for somebody else.
+- In repos of others and of organisations, only the ones with your name in them: you are the co-author, or the one who committed it. With just a username these are not found, because that takes a search per tool. Signed in, all of them count when you are the only person who ever committed there, which helps if you work alone in your own organisation. That takes at least one commit this year with your name on it.
+- On your own computer nobody can tell who owns a repo. There a repo is yours when you made more than half of the commits by people. When commits are left out, the command says how many and why. If you edit files on github.com, those commits may have another address, so add it with `--author`. Did a tool make every commit? Put `"mine": true` for that project in the config.
+
+A tool's commit counts for the total, the day, the project and the language. It does not count for your busiest hour, your most used word or your builder type when that is about hours, weekends or days in a row, because a tool can work while you sleep. Commits by you with a tool as co-author are yours in every way, and one slide says how many of those there are.
+
+Signed in, you can switch it off with "Count what AI tools committed" under Choose on the last slide. The command has `--skip-ai`. The list of accounts is in `src/tools.js`. A tool that uses your own account and leaves no co-author line cannot be told apart from you.
 
 ## Private repos
 
@@ -46,6 +58,7 @@ It looks for git repos in that folder and writes `rewind-2026.html`. Open it in 
 | `--author me@work.com` | Also count this email, repeat it for more |
 | `--name Robin` | The name on the cover |
 | `--hide-names` | Call every project "Private project 1" and so on, unless you gave it a name in the config |
+| `--skip-ai` | Leave out what AI tools committed |
 | `--chats export.zip` | Add a ChatGPT or Claude export |
 | `--config rewind.json` | Rename things, see below |
 
@@ -57,7 +70,8 @@ Your top languages come from the main language of each repo. If all your work is
 {
   "projects": {
     "tiny-weather-v2": { "name": "Tiny Weather", "topic": "Weather" },
-    "client-site": { "hide": true }
+    "client-site": { "hide": true },
+    "recipe-box": { "mine": true }
   },
   "sideQuests": [
     { "title": "Sourdough", "text": "Eleven loaves, two were good." }
@@ -65,7 +79,7 @@ Your top languages come from the main language of each repo. If all your work is
 }
 ```
 
-Two repos with the same `name` are counted as one project.
+Two repos with the same `name` are counted as one project. What `mine` does is under [Commits by AI tools](#commits-by-ai-tools).
 
 ## Privacy
 
@@ -73,7 +87,7 @@ There is no tracking and nothing is stored on a server. Public commits stay in t
 
 If you sign in for private repos:
 
-- It can read the repos you pick and can't change anything. The page asks GitHub for your commits, not for your files.
+- It can read the repos you pick and can't change anything. The page asks GitHub for the commits in those repos, not for your files. It looks through all of them to find the ones AI tools made for you, and drops the commits of other people right away.
 - One small function swaps GitHub's sign-in code for a token, because GitHub wants a secret for that step. It stores and logs nothing. The code is in `server/index.ts`.
 - The token stays in your browser tab and is dropped as soon as your commits are in. When GitHub stops halfway, it stays until you choose to try the rest again or go on. A tab that is closed before that and reopened later drops it after 15 minutes.
 - One card, Project of the year, shows a real project name, also when that project is private, until you change that on the last slide. Two cards show your most used word, which can come from a private project. Your username is on every card unless you turn it off there, and then a project that has your username in its name is not printed either. The card with ChatGPT and Claude topics shows what you filled in. Look at the card before you share it.
@@ -93,7 +107,7 @@ The page from the command line has your project names and counts in it, but no c
 ## Good to know
 
 - GitHub search gives at most 1,000 commits. If you have more public commits, the website uses your latest ones and the total is an estimate (`~3,200`), because GitHub counts a commit again in every copy of a repo. With private repos added, or when GitHub stops halfway, it is a minimum (`800+`). Merges are left out.
-- GitHub search only looks at default branches, and allows a few lookups per minute.
+- GitHub search only looks at default branches, and allows about ten lookups per minute. What AI tools made in your repos takes a few more of those. With many hundreds of commits it may not fit, and then the last slide says so. Reload the page after a minute and it goes on where it stopped.
 - On a phone, Share image opens your share sheet with only the image, because some apps drop it when text comes along. The address is on the card, and Copy link gives you one that people can tap. Save shows the finished card, so you can press and hold it to save it to your photos.
 - On a computer, the X and LinkedIn buttons copy the image before they open the site, so you can paste it into your post. If your browser does not allow that, the image is saved instead.
 - Instagram gets 1080 x 1920, the size of a story. X and LinkedIn get the middle 1080 x 1350, because a tall image is cut off or tiny there. If you change a card, keep everything to read between 340 and 1600 from the top.
@@ -112,6 +126,7 @@ No build step and no dependencies.
 npm start       # http://localhost:8080
 npm test
 npm run pages   # after a change to the builder types, add -- --images for the link previews
+npm run pictures   # og.png and screenshot.png again, needs Playwright
 ```
 
 To host your own copy, change `SITE`, `REPO` and `AUTHOR` in `src/share.js`, the command in `src/links.js`, and the links in `src/app.js` and `index.html`. Then run `npm run pages -- --images`, which needs Playwright. A new file in `src` also needs a line in `index.html`.

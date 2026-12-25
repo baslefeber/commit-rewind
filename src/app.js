@@ -7,7 +7,7 @@ import { demo } from './demo.js';
 import { fetchCommits } from './github.js';
 import { defaultYear, formUrl, localCommand, openedFromLink, readUser } from './links.js';
 import { coverRows, play } from './player.js';
-import { addPublic, applyChoices, fetchPrivate, finishSignIn, firstChoices, forgetYear, hasRepos, hideNames, installUrl, isPicking, keepYear, keptYear, nameWords, signIn, signOut, startAgain, startPicking, startedHere } from './private.js';
+import { addPublic, applyChoices, fetchPrivate, finishSignIn, firstChoices, forgetYear, hasRepos, hideNames, installUrl, isPicking, keepYear, keptYear, nameWords, signIn, signOut, startAgain, startPicking, startedHere, withoutTools } from './private.js';
 import { copyText, fmt, openSheet } from './share.js';
 import { buildStats } from './stats.js';
 import { TYPE_ART } from './types.js';
@@ -146,7 +146,7 @@ const PUBLIC = (user, error) => `<form><label for="user" class="small">Your GitH
 /** With the sign-in on, both ways are on one screen, the one that sees everything first. */
 const BOTH = (user, error) => `<button type="button" class="btn" id="signin">Sign in with GitHub</button>
     <p class="small">Free. GitHub asks you to sign in, and then which repos to count, private ones too. It can only read.</p>
-    <details class="small"><summary>What we read, and what GitHub says</summary><p>We read dates, commit messages and project names, not your code. A commit is one saved change. It all goes from GitHub to this tab. It is gone when you close the tab, unless your browser reopens it within two hours. GitHub may say that the app can act on your behalf. That is its standard text for apps like this. All this one can do is read.</p></details>
+    <details class="small"><summary>What we read, and what GitHub says</summary><p>We read dates, commit messages and project names, not your code. A commit is one saved change. The ones that AI tools like Claude or Lovable made for you count too. It all goes from GitHub to this tab. It is gone when you close the tab, unless your browser reopens it within two hours. GitHub may say that the app can act on your behalf. That is its standard text for apps like this. All this one can do is read.</p></details>
     <p class="or small"><span>or only public commits, no login</span></p>
     <form class="one">${INPUT(user, true)}<button class="soft" id="public">Show</button><p class="small err" role="alert">${esc(error)}</p></form>
     ${chatButton}<p class="small mouse"><a href="https://github.com/baslefeber/commit-rewind#private-repos">Run it on your computer</a> instead</p>`;
@@ -243,67 +243,79 @@ async function addUp(mine) {
   const notes = [
     mine.skipped.length && `${count(mine.skipped.length, 'repo')} could not be read.`,
     !pub && 'Your public commits could not be read just now, so only the repos you picked are here.',
-    pub?.note || (data.recent && `GitHub only hands out your latest ${fmt(data.recent)} public commits.`),
+    // What is missing by tools is only in repos that were not picked, and a reload does not ask GitHub again here.
+    pub?.onlyTools ? '' : pub?.note?.replace(/ Reload this page.*/, '') || (data.recent && `GitHub only hands out your latest ${fmt(data.recent)} public commits.`),
   ].filter(Boolean);
   // Whoever only added repos keeps the names as they were.
   const before = keptYear(), same = before?.user === mine.user && before.year === year;
-  story({ ...(same && { choices: before.choices, words: before.words, signed: before.signed, shown: before.shown }), user: mine.user, data, note: notes.join(' ') });
+  story({ ...(same && { choices: before.choices, words: before.words, signed: before.signed, shown: before.shown, tools: before.tools }), user: mine.user, data: { ...data, unnamed: mine.unnamed }, note: notes.join(' ') });
 }
 
 /** The whole year with every project by its real name. What others get to see is decided on the last slide. kept is what a reload brings back. */
 function story(kept) {
-  const { user, data, note } = kept, total = {};
+  const { user, data, note } = kept, total = {}, hand = {};
   data.commits.forEach((c) => (total[c.repo] = (total[c.repo] || 0) + 1));
   const repos = Object.keys(total).sort((a, b) => total[b] - total[a] || a.localeCompare(b));
   if (!repos.length) {
-    screen(`<h2>No commits in ${year}</h2><p class="small">There are none by <b>${esc(user)}</b> in the repos you picked, and no public ones. ${esc(note)}</p><p class="small"><a href="${esc(installUrl(SIGN_IN))}">Pick other repos</a> on GitHub, or go back.</p><button class="link" id="back">Back to the start</button>`);
+    screen(`<h2>No commits in ${year}</h2><p class="small">There are none by <b>${esc(user)}</b> in the repos you picked, and no public ones. ${data.unnamed ? `There ${data.unnamed === 1 ? 'is one commit' : `are ${count(data.unnamed, 'commit')}`} by AI tools, but without your name on ${data.unnamed === 1 ? 'it' : 'them'}, so we cannot tell if ${data.unnamed === 1 ? 'it is' : 'they are'} yours.` : ''} ${esc(note)}</p><p class="small"><a href="${esc(installUrl(SIGN_IN))}">Pick other repos</a> on GitHub, or go back.</p><button class="link" id="back">Back to the start</button>`);
     $('#back').onclick = () => restart('public');
     return;
   }
+  data.commits.forEach((c) => c.by || (hand[c.repo] = (hand[c.repo] || 0) + 1));
   const isPrivate = (r) => !!data.repoInfo[r]?.private, everything = firstChoices(repos);
-  // signed: the username is on the cards until somebody takes it off. words: the ones somebody took off.
-  const now = { signed: true, shown: 'all', end: false, words: [], ...kept, choices: Object.fromEntries(repos.map((r) => [r, kept.choices?.[r] || everything[r]])) };
+  // tools: whether the AI tools count. signed: the username is on the cards until somebody takes it off. words: the ones somebody took off.
+  const now = { signed: true, shown: 'all', end: false, words: [], ...kept, tools: kept.tools !== false, choices: Object.fromEntries(repos.map((r) => [r, kept.choices?.[r] || everything[r]])) };
+  const missing = now.tools && data.apart ? ' If AI tools committed in public repos that you did not pick, some of that is missing. Pick other repos under Choose adds it.' : '';
   const keep = (changes) => keepYear(Object.assign(now, changes, { year, talks, chats }));
+  const live = now.tools ? data : withoutTools(data), there = repos.filter((r) => (now.tools ? total : hand)[r]);
   const make = (choices, words = []) => {
-    const some = applyChoices(data, choices);
+    const some = applyChoices(live, choices);
     some.hideWords.push(...words, ...(now.signed ? [] : nameWords(user)));
     return Object.assign(buildStats(some.commits, { year, name: user, ...some }), { chats, talks: talkTopics(talks, some.hideWords, some.repoInfo, user), unsigned: !now.signed });
   };
-  const mixed = repos.some(isPrivate) && !repos.every(isPrivate);
+  const mixed = there.some(isPrivate) && !there.every(isPrivate);
   const publicOnly = Object.fromEntries(repos.map((r) => [r, { ...everything[r], use: !isPrivate(r) }])), open = mixed ? make(publicOnly) : null, whole = make(everything);
   const sign = () => { Object.assign(whole, make(everything)); if (open) Object.assign(open, make(publicOnly)); };
   keep();
-  const { go, count: slides } = play(stage, whole, { byName: false, badge: true, friend: false, home: null, note: `Tap Choose to leave out projects or your username.${note ? ` ${note}` : ''}`, open,
+  const { go, count: slides } = play(stage, whole, { byName: false, badge: true, friend: false, home: null, note: `Tap Choose to leave out projects or your username.${note ? ` ${note}` : ''}${missing}`, open,
     chosen: () => make(now.choices, now.words), shown: now.shown, use: (k) => keep({ shown: k }), end: () => keep({ end: true }), forget,
     hide: (names) => { keep(names.said ? { words: [...now.words, names.word] } : { choices: hideNames(now.choices, names, data.repoInfo, user) }); return make(now.choices, now.words); },
-    choose: (box, done) => chooser(box, { repos, total, data, choices: now.choices, isPrivate, user, signed: now.signed }, (choices, signed) => { keep({ choices, signed }); sign(); done(make(choices, now.words)); }) });
+    choose: (box, done) => chooser(box, { repos, total, hand, data, choices: now.choices, isPrivate, user, signed: now.signed, tools: now.tools }, (choices, signed, tools) => {
+      // The tools are in every number of the story, so with this the slides are made again too.
+      if (tools !== now.tools) { keep({ choices, signed, tools, shown: 'choose', end: true }); return story({ ...now }); }
+      keep({ choices, signed }); sign(); done(make(choices, now.words));
+    }) });
   if (now.end) go(slides - 1); else announce(); // back from another app, so go on with the cards
 }
 
-/** The list on the last slide: leave a project out, rename it or hide its name. done gets the new choices, and whether the username stays on. */
-function chooser(box, { repos, total, data, choices, isPrivate, user, signed }, done) {
+/** The list on the last slide: leave a project out, rename it or hide its name. done gets the new choices, and whether the username stays on and the AI tools count. */
+function chooser(box, { repos, total, hand, data, choices, isPrivate, user, signed, tools }, done) {
+  const typed = data.commits.some((c) => c.by), helped = data.commits.some((c) => c.with);
   const hiddenOnes = repos.filter(isPrivate), everything = firstChoices(repos);
   const close = openSheet(box, 'Choose what to share', `<div><h2>What to share</h2><p class="small"><span id="hint" role="status"></span> <a id="others" href="${esc(installUrl(SIGN_IN))}">Pick other repos</a></p></div>
     ${hiddenOnes.length ? '<button type="button" class="soft" id="all"></button>' : ''}
     <ul class="repos">${repos.map((r, i) => `<li data-i="${i}"><input type="checkbox" ${choices[r].use ? 'checked' : ''} aria-label="Count ${esc(r)}"><input class="name" type="text" maxlength="40" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Name on your cards for ${esc(r)}" value="${esc(choices[r].name)}">${isPrivate(r) ? '<button type="button" class="soft one"></button>' : ''}
-      <small><span class="cut">${esc(r)}</span><span>${count(total[r], 'commit')}${isPrivate(r) ? ', private' : ''}</span></small></li>`).join('')}</ul>
+      <small><span class="cut">${esc(r)}</span><span class="many"></span></small></li>`).join('')}</ul>
     <label class="small sign"><input type="checkbox" id="sign" ${signed ? 'checked' : ''}><span class="cut">Show my username, ${esc(user)}</span></label>
+    ${typed || helped ? `<label class="small sign"><input type="checkbox" id="tools" ${tools ? 'checked' : ''}><span>${typed ? 'Count what AI tools committed' : 'Show where AI tools helped'}</span></label>` : ''}
     <button type="button" class="btn" id="done">Done</button><button type="button" class="link" id="cancel">Cancel</button>`);
   const find = (q) => box.querySelector(q);
-  const rows = [...box.querySelectorAll('.repos li')].map((li, i) => ({ li, repo: repos[i], use: li.querySelector('[type=checkbox]'), name: li.querySelector('.name'), one: li.querySelector('.one') }));
+  const rows = [...box.querySelectorAll('.repos li')].map((li, i) => ({ li, repo: repos[i], use: li.querySelector('[type=checkbox]'), name: li.querySelector('.name'), one: li.querySelector('.one'), many: li.querySelector('.many') }));
+  const counts = () => find('#tools')?.checked ?? tools;
   const secret = rows.filter((r) => r.one), picked = () => Object.fromEntries(rows.map((r) => [r.repo, { use: r.use.checked, name: r.name.value }]));
   const refresh = () => {
-    const { repoInfo } = applyChoices(data, picked());
+    const { repoInfo } = applyChoices(data, picked()), ai = counts();
     for (const r of rows) {
       r.li.classList.toggle('off', !r.use.checked); r.name.disabled = !r.use.checked;
+      const n = (ai ? total : hand)[r.repo] || 0; r.many.textContent = (n ? count(n, 'commit') : 'all by AI tools') + (isPrivate(r.repo) ? ', private' : '');
       r.name.placeholder = r.use.checked ? repoInfo[r.repo].name : 'Left out';
       if (r.one) { r.one.textContent = r.name.value.trim() ? 'Hide' : 'Show'; r.one.disabled = !r.use.checked; r.one.setAttribute('aria-label', `${r.one.textContent} the name of ${r.repo}`); }
     }
     if (secret.length) find('#all').textContent = secret.every((r) => !r.name.value.trim()) ? 'Show all names' : 'Hide all private names';
-    const none = !rows.some((r) => r.use.checked);
-    find('#done').disabled = none; find('#hint').textContent = none ? 'Keep at least one project.' : 'Untick a project to leave it out, or hide its name.';
+    const kept = rows.filter((r) => r.use.checked), none = !kept.some((r) => ai || hand[r.repo]);
+    find('#done').disabled = none; find('#hint').textContent = none ? (kept.length ? 'Without the AI tools there is nothing left to count.' : 'Keep at least one project.') : 'Untick a project to leave it out, or hide its name.';
   };
-  find('.repos').oninput = refresh;
+  find('.repos').oninput = refresh; if (find('#tools')) find('#tools').onchange = refresh;
   find('.repos').onclick = (e) => {
     const r = rows.find((x) => x.one && x.one === e.target.closest('button'));
     if (r) { r.name.value = r.name.value.trim() ? '' : everything[r.repo].name; refresh(); }
@@ -315,7 +327,7 @@ function chooser(box, { repos, total, data, choices, isPrivate, user, signed }, 
   };
   find('#others').onclick = () => { keepExtras(); startAgain(); };
   find('#cancel').onclick = close;
-  find('#done').onclick = () => { const all = picked(), sign = find('#sign').checked; close(); done(all, sign); };
+  find('#done').onclick = () => { const all = picked(), sign = find('#sign').checked, ai = counts(); close(); done(all, sign, ai); };
   refresh();
 }
 

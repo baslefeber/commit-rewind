@@ -1,7 +1,7 @@
 // The share cards on the last slide: several designs to swipe through, each in the colours you pick.
 // They are 1080 x 1920, the size of an Instagram story. Instagram covers about 250 px at the top and bottom, and a feed may only show
 // the middle 1080 x 1350. So everything to read sits between 340 and 1600, and only drawings run off the edges.
-import { C, coverColors, covers, esc, range } from './art.js';
+import { C, coverColors, covers, esc, range, teamPhoto } from './art.js';
 import { SITE, fmt, hourLabel, percent, totalText } from './share.js';
 import { TYPE_ART } from './types.js';
 
@@ -95,9 +95,9 @@ const secret = (name) => /^Private project \d+$/.test(name);
 /** Without the username on the card, a project like name.github.io would still tell it. */
 const tells = (w) => !!w.unsigned && w.name.length > 2 && best(w).name.toLowerCase().includes(w.name.toLowerCase());
 /** Which commits everything but the total is about, when that is not all of them. w.sampled comes from buildStats. */
-const partOf = (w) => ({ latest: `latest ${plain(w.counted, 'commit')}`, public: `private and latest ${fmt(w.recent || 0)} public commits`, some: `${plain(w.counted, 'commit')} GitHub could find` }[w.sampled]);
+const partOf = (w) => ({ latest: `latest ${plain(w.counted, 'commit')}`, public: `private and latest ${fmt(w.recent || 0)} public commits`, tools: `${plain(w.hand, 'own commit')} and ${fmt(w.typed)} by AI tools`, some: `${plain(w.counted, 'commit')} GitHub could find` }[w.sampled]);
 /** The same thing for the text of a post, which has no small print. */
-const latest = (w, me) => (w.sampled ? ` Counted from ${w.sampled === 'some' ? 'the' : me ? 'my' : 'their'} ${partOf(w)}.` : '');
+const latest = (w, me) => (w.sampled ? ` Counted from ${w.sampled === 'some' || (w.sampled === 'tools' && !me) ? 'the' : me ? 'my' : 'their'} ${partOf(w)}.` : '');
 /** One hour that clearly stands out. With a handful of commits, or a tie, there is none. */
 const hasPeak = (w) => { const m = Math.max(...w.hours); return m > 4 && w.hours.filter((h) => h === m).length === 1; };
 const CITY = 100; // more towers than this do not fit
@@ -123,10 +123,24 @@ const JOKES = {
   word: (w, me) => (/^(fix|bug|error|crash)/.test(w.word.word) ? 'It works now. Probably.' : `${me ? 'I' : 'They'} stand by every one.`),
 };
 
+/** The names of the tools that did the work, for in front of a verb. Two long names do not fit on a card. whose is Your, My or Their. */
+export const toolNames = ({ tools }, whose) => { const names = tools.map((t) => t.name).join(' and '); return tools.length > 2 || names.length > 19 ? `${whose} AI tools` : names; };
+/** The share of the tools in the year, as a round number. It is only 100 when that is all of it. */
+export const aiPart = ({ ai, counted }) => (ai.since && ai.commits < counted ? Math.min(99, Math.round(ai.share * 100)) : percent(ai.commits, counted));
+/** A day in a few letters, like 4 Sep. */
+const shortDay = (iso) => `${Number(iso.slice(8))} ${'JanFebMarAprMayJunJulAugSepOctNovDec'.slice(iso.slice(5, 7) * 3 - 3, iso.slice(5, 7) * 3)}`;
+/** The joke about who did what, for you, I or they. The person is always the one in charge. */
+export function toolJoke(w, who) {
+  const p = aiPart(w), I = who === 'I' ? 'I' : who[0].toUpperCase() + who.slice(1), self = { you: 'yourself', I: 'myself', they: 'themselves' }[who];
+  if (w.ai.helped) return `${w.ai.tools.length > 1 ? 'They all' : 'It'} asked for credit. ${I} gave it.`;
+  return p === 100 ? `${I} did the talking. Somebody has to.` : p >= 75 ? `${I} had the ideas. Typing is for robots.` : p >= 45 ? `That is called teamwork. ${I} picked the team.`
+    : p >= 20 ? `${I} kept the fun parts for ${self}.` : 'The rest is all handmade.';
+}
+
 /** The lines of the facts label: [what, how much]. Things that say nothing about this person stay out. */
 function factRows(w) {
-  const part = (n) => percent(n, w.counted), all = !w.sampled; // part of a year has no real streak or break
-  return [['Builder type', w.type.name.slice(4)], w.type.also && ['Traces of', w.type.also], ['After 10 pm', part(during(w, [22, 23, 0, 1, 2, 3])), '%'], ['On weekends', part(w.weekend), '%'],
+  const part = (n, of = w.counted) => percent(n, of), all = !w.sampled; // part of a year has no real streak or break
+  return [['Builder type', w.type.name.slice(4)], w.type.also && ['Traces of', w.type.also], w.ai && !w.ai.helped && ['Added AI', aiPart(w), '%'], ['After 10 pm', w.hand && part(during(w, [22, 23, 0, 1, 2, 3]), w.hand), '%'], ['On weekends', part(w.weekend), '%'],
     w.projects.length > 1 && ['In one project', part(best(w).commits), '%'], ['New projects', w.firsts.length], all && w.streak?.days > 2 && ['Longest streak', w.streak.days, ' days'],
     all && w.quiet?.days > 4 && ['Longest break', w.quiet.days, ' days'], hasPeak(w) && ['Best served at', hourLabel(w.peakHour)]]
     .filter((r) => r && r[1]).slice(0, 7).map(([k, v, unit = '']) => [k, (typeof v === 'number' ? fmt(v) : v) + unit]);
@@ -226,7 +240,7 @@ export const DESIGNS = [
     if (isLate(h)) { p.disc(745, 385, 330, light); p.disc(615, 315, 290, bg); } else p.disc(540 + (h - 13) * 50, 510 + Math.abs(h - 13) * 50, 450, light); // the sun follows the clock
     p.text(`${name} ${name === 'I' || name === 'They' ? 'peak' : 'peaks'} at`, L, 437, 132, fg, { min: 70 });
     p.poster(n, L, 485, W, 410, fg, { widest: 1.6 }); p.poster(half, L, 935, W, 150, fg, { widest: 2.2 });
-    p.say(`${plain(w.hours[h], 'commit')} in that hour. ${JOKES.hour(w, me)}`, 1440, 84, fg);
+    p.say(`${w.typed ? `${fmt(w.hours[h])} of ${me ? 'my' : 'their'} own commits` : plain(w.hours[h], 'commit')} in that hour. ${JOKES.hour(w, me)}`, 1440, 84, fg);
   } },
   { name: 'Builder facts', theme: () => 4, names: 'word', notes: true, fits: (w) => factRows(w).length > 2, post: (w, me) => `${me ? 'My' : `${w.name}'s`} builder facts. ${factRows(w).filter(([, v]) => v !== 'Builder').slice(0, 4).map(([k, v]) => `${k}: ${v}.`).join(' ')}${latest(w, me)}`, draw(p, w) {
     const l = 134, r = 946, wide = r - l, line = (y, h) => p.box(l, y, wide, h, 0, C.ink);
@@ -277,12 +291,22 @@ export const DESIGNS = [
     const looks = [[C.blue, '#fff'], [C.red, C.ink], [C.yel, C.ink], [C.ink, '#fff'], [C.paper, C.ink]].map((l) => (l[0] === bg ? [C.mint, C.ink] : l)), h = 910 / w.talks.topics.length;
     w.talks.topics.forEach((t, i) => { const y = 550 + i * h, [c, ink] = looks[i % 5], mid = y + Math.min(h, 240) / 2; p.box(0, y, 1080, h + 1, 0, c); p.text(t.title, L, t.text ? mid + 4 : mid + 26, 76, ink, { min: 44 }); if (t.text) p.text(t.text, L, mid + 62, 46, ink, { min: 34, weight: 700 }); });
   } },
+  { name: 'Made with AI', theme: () => 3, fits: (w) => !!w.ai, post: (w, me) => `${toolNames(w.ai, me ? 'My' : 'Their')} ${w.ai.helped ? 'helped with' : 'made'} ${fmt(w.ai.commits)} of ${me ? 'my' : `${w.name}'s`} commits in ${w.year}. ${toolJoke(w, me ? 'I' : 'they')}${latest(w, me)}`, async draw(p, w, [, bg, fg, a, b], me) {
+    const { commits: n, tools, helped } = w.ai, colors = [a, C.yel, C.mint, C.red, C.lime].filter((c, i) => c !== bg && c !== b && (!i || c !== a)), all = n === w.counted;
+    p.text(`${toolNames(w.ai, me ? 'My' : 'Their')} ${helped ? 'helped with' : 'made'}`, L, 420, 120, fg, { min: 56 });
+    p.poster(fmt(n), L, 456, W, 235, fg, { widest: 2.6 });
+    p.text(all ? 'commits. That is all of them.' : w.ai.since ? `commits, ${aiPart(w)}% of all since ${shortDay(w.ai.since)}` : w.sampled ? `of the ${fmt(w.counted)} commits we could read` : `of ${me ? 'my' : 'their'} ${fmt(w.counted)} commits`, L, 766, 66, fg, { min: 40 });
+    p.disc(540, 1245, 450, b);
+    await p.svg(teamPhoto(aiPart(w) / 100, tools, colors, C.paper), 195, 795, 690, 569, 0, '0 0 400 330');
+    p.box(0, 1290, 1080, 630, 0, bg); p.box(0, 1278, 1080, 14, 0, bg === C.ink ? '#fff' : C.ink);
+    p.say(toolJoke(w, me ? 'I' : 'they'), 1448, 74, fg, { lines: 2 });
+  } },
 ];
 
-/** The cards that say something about this year, best one first. Night people start with their hour, somebody with one or two projects with the cup. */
+/** The cards that say something about this year, best one first. Whoever builds with AI tools for a good part starts with that, right after the type. Night people start with their hour, somebody with one or two projects with the cup. */
 export function lineUp(w) {
   const second = w.projects.length < 3 ? 'Project of the year' : isLate(w.peakHour) ? 'Busiest hour' : '';
-  const place = (d) => (d.name === 'Builder type' ? 0 : d.name === second ? 1 : 2);
+  const place = (d) => (d.name === 'Builder type' ? 0 : d.name === 'Made with AI' && aiPart(w) >= 20 ? 1 : d.name === second ? 2 : 3);
   return DESIGNS.filter((d) => !d.fits || d.fits(w)).sort((c, d) => place(c) - place(d));
 }
 

@@ -1,7 +1,7 @@
 // Builds the slides from the stats and plays them as tap-through stories.
-import { C, covers, esc, range } from './art.js';
+import { C, covers, esc, range, teamPhoto } from './art.js';
 import { blip, boot, isMuted, resume, setMood, setMuted, suspend } from './music.js';
-import { cardPicker, tarot } from './cards.js';
+import { aiPart, cardPicker, tarot, toolJoke, toolNames } from './cards.js';
 import { TYPE_ART } from './types.js';
 import { AUTHOR, REPO, addStep, badgeCode, copyText, fmt, hourLabel, percent, shareRow, totalText } from './share.js';
 
@@ -39,13 +39,14 @@ const whole = (name) => ([...name].length > 24 ? esc(name) : `<span style="white
 function slides(w, opts) {
   const art = covers([...new Set([...w.projects.map((p) => p.name), ...w.firsts])]);
   const [top, second] = w.projects, list = [], best = w.topDays[0], running = w.end < `${w.year}-12-31`; // the year is not over yet
-  const count = (n) => totalText({ ...w, total: n }), you = (own, friend) => (opts.friend ? friend : own);
+  const count = (n) => totalText({ ...w, total: n }), you = (own, friend) => (opts.friend ? friend : own), own = w.typed ? 'own ' : '';
   const part = { latest: `We could read the latest ${fmt(w.counted)}, so the rest of this counts those.${w.about === '~' ? ' The total is an estimate.' : ''}`, some: 'That is what GitHub could find, so there may be more.',
-    public: `That is every private commit we could read, plus your latest ${fmt(w.recent || 0)} public ones. The rest of this counts those.` }[w.sampled];
+    public: `That is every private commit we could read, plus your latest ${fmt(w.recent || 0)} public ones. The rest of this counts those.`,
+    tools: `We could read the latest ${fmt(w.hand)} of ${you('your', 'their')} own and ${fmt(w.typed)} by AI tools, so the rest of this counts those.` }[w.sampled];
 
   list.push({ cls: 'total', bg: C.lime, dark: true, seconds: 6.5, mood: 2,
     html: `${up(0, 'h2', w.total >= 200 ? you('You had a busy year. You pushed', 'They had a busy year. They pushed') : `In ${w.year} ${you('you', 'they')} pushed`)}<div style="height:calc(var(--u)*7)"></div><div class="tall"><div><div class="big num" aria-hidden="true" style="font-size:calc(var(--u)*${Math.min(50, 200 / (count(w.total).length + (w.about ? 1 : 0)))})">${count(w.total)}</div></div></div>
-      ${up(0.9, 'h1', `<span class="sr">${totalText(w)} </span>${w.total === 1 ? 'commit' : 'commits'}`)}<div style="height:14px"></div>${up(1.5, 'p', part || (w.total === 1 ? `It was on ${dayName(best.day)}.` : `On ${w.activeDays === 1 ? 'one day' : plural(w.activeDays, 'different day')}${w.streak?.days > 2 ? `, ${w.streak.days === w.activeDays ? 'all' : w.streak.days} of those in a row` : ''}, in ${w.repos === 1 ? 'one repo' : plural(w.repos, 'repo')}.`), 'max-width:17em')}
+      ${up(0.9, 'h1', `<span class="sr">${totalText(w)} </span>${w.total === 1 ? 'commit' : 'commits'}`)}<div style="height:14px"></div>${up(1.5, 'p', part || (w.total === 1 ? `It was on ${dayName(best.day)}.` : `On ${w.activeDays === 1 ? 'one day' : plural(w.activeDays, 'different day')}${w.streak?.days > 2 ? `, ${w.streak.days === w.activeDays ? 'all' : w.streak.days} of those in a row` : ''}, in ${w.repos === 1 ? 'one repo' : plural(w.repos, 'repo')}.`), 'max-width:17em')}${w.typed ? up(1.9, 'p', opts.byName || opts.friend ? `Commits by AI tools in ${you('your', 'their')} own repos count too.` : `Commits by AI tools count too, in ${you('your', 'their')} own repos or with ${you('your', 'their')} name on them.`, 'max-width:24em;margin-top:8px;font-size:max(13px,calc(var(--u)*3.6))') : ''}
       <svg id="waves" aria-hidden="true" class="fade" viewBox="0 520 400 340" preserveAspectRatio="none">${range(7).map((i) => { const y = 600 + i * 42; return `<path d="M-20 ${y}Q60 ${y - 80} 140 ${y}T300 ${y}T460 ${y}V900H-20Z" fill="${[C.mag, C.lime, C.blue, C.lime, C.red, C.lime, C.ink][i]}"><animateTransform attributeName="transform" type="translate" values="0 0;${i % 2 ? -60 : 20} ${i * 4};0 0" dur="${calm ? 0 : 5 + i * 0.6}s" repeatCount="indefinite"/></path>`; }).join('')}</svg>`,
     frame: (t, el) => { const k = calm ? 1 : Math.min(1, t / 1.9); $('.num', el).textContent = count(Math.round(w.total * (1 - (1 - k) ** 4))); } });
 
@@ -57,13 +58,13 @@ function slides(w, opts) {
       html: `${up(0, 'h1', esc(line), `font-size:calc(var(--u)*${fitted(line, 15)})`)}<div class="bands">${bands.map((x, i) => `<div class="up" style="--d:${0.4 + i * 0.25}s;--c:${[C.lime, C.yel, C.blue, C.ink][i]};--t:${i > 1 ? '#fff' : C.ink};flex-grow:${x.commits}"><b class="cut">${i || first.commits === next.commits ? esc(x.name) : ''}</b><b>${percent(x.commits, w.counted) || '&lt;1'}%</b></div>`).join('')}</div>` });
   }
 
-  const most = Math.max(...w.hours), late = [23, 0, 1, 2, 3, 4], night = late.reduce((n, h) => n + w.hours[h], 0), awake = w.counted >= 10 && night / w.counted >= 0.25, peaks = w.peakHours;
+  const most = Math.max(...w.hours), late = [23, 0, 1, 2, 3, 4], night = late.reduce((n, h) => n + w.hours[h], 0), awake = w.hand >= 10 && night / w.hand >= 0.25, peaks = w.peakHours;
   if (awake || (peaks.length < 3 && most > 2)) {
     const lateBest = peaks.filter((h) => late.includes(h)).length, other = night - lateBest * most, asleep = `${you('you', 'they')} should have been asleep`, at = peaks.map(hourLabel).join(' and ');
     const more = other ? `Another ${fmt(other)} came between 11\u00a0pm and 5\u00a0am, when ${asleep}.` : lateBest ? `${you('You', 'They')} should have been asleep.` : `And not a single one between 11\u00a0pm and 5\u00a0am. Good for ${you('you', 'them')}.`;
     list.push({ bg: C.yel, dark: true, seconds: 7.5, mood: 1,
       html: `${up(0, 'h1', awake ? you('You should have been asleep.', 'They should have been asleep.') : `${you('You', 'They')} peaked at ${at}.`)}<svg id="clock" aria-hidden="true" viewBox="${clockBox(w.hours)}"><circle r="66" fill="${C.ink}"/>${w.hours.map((h, i) => { const l = 6 + h / most * 112; return `<g transform="rotate(${i * 15})"><rect x="-10" y="${-72 - l}" width="20" height="${l}" rx="9" fill="${(awake ? late : peaks).includes(i) ? C.red : C.ink}" style="animation-delay:${0.3 + i * 0.045}s"/></g>`; }).join('')}${[['12 am', 0, -42], ['6 am', 40, 5], ['noon', 0, 52], ['6 pm', -40, 5]].map(([t, x, y]) => `<text x="${x}" y="${y}" fill="#fff" font-size="14" font-weight="800" text-anchor="middle">${t}</text>`).join('')}</svg>
-      ${up(1.2, 'p', awake ? `${fmt(night)} of ${you('your', 'their')} commits came between 11\u00a0pm and 5\u00a0am.${peaks.length === 1 ? ` The busiest hour was ${at}.` : ''}` : `${plural(most, 'commit')} landed in ${peaks.length > 1 ? 'each of those hours' : 'that hour'}. ${more}`)}` });
+      ${up(1.2, 'p', awake ? `${fmt(night)} of ${you('your', 'their')} ${own}commits came between 11\u00a0pm and 5\u00a0am.${peaks.length === 1 ? ` The busiest hour was ${at}.` : ''}` : `${own ? `${fmt(most)} of ${you('your', 'their')} own commits` : plural(most, 'commit')} landed in ${peaks.length > 1 ? 'each of those hours' : 'that hour'}. ${more}`)}` });
   }
 
   if (best.commits > 4) {
@@ -124,7 +125,15 @@ function slides(w, opts) {
 
   if (w.word && w.word.count > 2) { const { word, count: times } = w.word, size = Math.min(23, 110 / word.length); list.push({ cls: 'word', bg: C.blue, seconds: 6, mood: 2,
     html: `<div class="fixes" aria-hidden="true" style="font-size:calc(var(--u)*${size})">${range(Math.ceil(265 / size)).map((i) => `<div style="--i:${i};--c:${[C.red, C.pink, C.ink, C.yel, C.mag, C.mint][i % 6]}">${`${esc(word)} `.repeat(9)}</div>`).join('')}</div><div class="grow"></div>
-      <div class="tag up" style="--d:.7s;background:var(--lime);color:var(--ink)"><h2 style="overflow-wrap:anywhere">${you('Your', 'Their')} most used word was “${esc(word)}”.</h2><p style="margin-top:10px">It's in ${plural(times, 'commit message')}. That's ${Math.max(1, percent(times, w.counted))}% of them.${Object.hasOwn(QUIPS, word) ? ` ${glue(QUIPS[word])}` : ''}</p></div>` }); }
+      <div class="tag up" style="--d:.7s;background:var(--lime);color:var(--ink)"><h2 style="overflow-wrap:anywhere">${you('Your', 'Their')} most used word was “${esc(word)}”.</h2><p style="margin-top:10px">It's in ${plural(times, 'commit message')}. That's ${Math.max(1, percent(times, w.hand))}% of ${own ? you('your own', 'their own') : 'them'}.${Object.hasOwn(QUIPS, word) ? ` ${glue(QUIPS[word])}` : ''}</p></div>` }); }
+
+  if (w.ai) {
+    const { commits: n, tools, together, helped } = w.ai, all = n === w.counted, whose = you('your', 'their'), who = you('you', 'they'), title = `${toolNames(w.ai, you('Your', 'Their'))} ${helped ? 'helped with' : 'made'} ${all ? 'all ' : ''}${fmt(n)} of ${whose} commits.`;
+    const each = tools.length === 1 ? '' : ` ${tools.slice(0, 3).map((t) => `${t.name} ${helped ? 'helped with' : 'did'} ${fmt(t.commits)}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}${tools.length > 3 ? ', and the others did the rest' : ''}.`;
+    list.push({ cls: 'crew', bg: C.mint, dark: true, seconds: 8, mood: 2,
+      html: `${up(0, 'h1', title, `font-size:calc(var(--u)*${fitted(title, title.length > 40 ? 11 : 13)})`)}<div class="photo">${teamPhoto(aiPart(w) / 100, tools, [C.mag, C.lime, C.blue, C.yel], C.paper)}</div>
+      <div class="tag up" style="--d:1.4s"><h2 style="font-size:calc(var(--u)*7.4)">${toolJoke(w, who)}</h2><p style="margin-top:10px">${all ? '' : `That is ${aiPart(w)}% ${w.ai.since ? `of the commits since ${dayName(w.ai.since)}` : w.sampled ? 'of what we counted' : `of ${whose} year`}.`}${each}${together ? ` ${you('You', 'They')} made ${fmt(together)} more together.` : ''}</p></div>` });
+  }
 
   if (w.quiet?.days >= 5 && w.activeDays >= 10) list.push({ bg: '#ff6a3d', seconds: 7.5, mood: 0,
     html: `${sunset()}<h2 class="fade" style="--d:.4s;color:#2a0b2e">In ${LONG[Number(w.quiet.from.slice(5, 7)) - 1]} ${you('you', 'they')} stopped.</h2><div style="height:12px"></div><p class="fade" style="--d:1.6s;color:#2a0b2e">${dayName(w.quiet.from)} to ${dayName(w.quiet.to)}.<br>${w.quiet.days} days, zero commits.</p><div class="grow"></div><p class="fade" style="--d:3.2s">${you('Your', 'Their')} longest break of the year. ${w.quiet.days < 45 ? 'Hope it was a good one.' : you('And you came back.', 'And they came back.')}</p>` });

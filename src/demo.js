@@ -13,5 +13,8 @@ export function demo(year) {
       commits.push({ repo, date: `${year}-${pad(m)}-${pad(d)}T${pad(Math.min(23, Math.floor(9 + (rnd() + rnd()) * 7.5)))}:00:00+01:00`, subject: subjects[Math.floor(rnd() * subjects.length)] });
     }
   }
+  // In the newest projects two AI tools did a good part of the work.
+  const tools = { 'pixel-garden': ['Claude', 4, 5], 'guitar-tabs': ['Lovable', 2, 3], 'tiny-weather': ['Claude', 2, 6] }, n = {};
+  for (const c of commits) { const t = tools[c.repo]; if (!t || c.date.includes('-08-')) continue; const i = n[c.repo] = (n[c.repo] || 0) + 1; if (i % t[2] < t[1]) c.by = t[0]; else if (i % t[2] === t[1]) c.with = t[0]; }
   return buildStats(commits, { year, name: 'Robin', repoInfo, today: `${year}-12-28` });
 }

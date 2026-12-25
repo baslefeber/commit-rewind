@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { chatStats, readExport } from '../src/chats.js';
 import { defaultYear } from '../src/links.js';
-import { applyChoices } from '../src/private.js';
+import { applyChoices, withoutTools } from '../src/private.js';
 import { buildStats } from '../src/stats.js';
+import { coAuthors, isApp, loginIn, toolOf } from '../src/tools.js';
 
 const run = promisify(execFile), root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const git = async (dir, ...args) => (await run('git', ['-C', dir, ...args], { maxBuffer: 1 << 30, env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' } })).stdout;
@@ -25,6 +26,7 @@ writes your year to rewind-<year>.html.
   --name <name>     the name on the cover (default: your git user.name)
   --config <file>   rename projects, sort them by topic, add side quests, see the readme
   --hide-names      call every project "Private project 1" and so on, unless the config names it
+  --skip-ai         leave out what AI tools like Claude or Cursor committed
   --chats <file>    a ChatGPT or Claude data export, .zip or .json
   --out <file>      where to write the page`;
 
@@ -59,14 +61,39 @@ async function withoutWorktrees(dirs) {
   return [...main.values()];
 }
 
-async function readRepo(dir, year, emails) {
-  const id = resolve(dir);
-  const log = await git(dir, 'log', ...ALL, '--no-merges', `--since=${year - 1}-12-30`, '--format=%H%x1f%aI%x1f%aE%x1f%s');
-  const commits = log.split('\n').filter(Boolean).map((l) => l.split('\x1f')).filter(([, date, mail]) => date.startsWith(`${year}-`) && emails.has(mail.toLowerCase())).map(([, date, , subject]) => ({ repo: id, date, subject }));
-  if (!commits.length) return null;
-  const [language, shallow, roots] = await Promise.all([mainLanguage(dir).catch(() => null), git(dir, 'rev-parse', '--is-shallow-repository'), git(dir, 'log', ...ALL, '--max-parents=0', '--format=%aI%x1f%aE')]);
+const lines = (text) => text.split('\n').filter(Boolean).map((l) => l.split('\x1f'));
+/** The people who committed here, as { you: how many commits, others: { address: how many } }. Tools and apps are not people, and your own name with another email is still you. */
+async function peopleOf(dir, isYou) {
+  let you = 0; const others = {};
+  for (const [name, email] of lines(await git(dir, 'log', ...ALL, '--no-merges', '--format=%aN%x1f%aE'))) if (isYou({ name, email })) you++; else if (!isApp({ name, email }) && !toolOf({ name, email })) others[email] = (others[email] || 0) + 1;
+  return { you, others };
+}
+
+/**
+ * Your commits, and those of AI tools. In your own repo that is all of them, apart from the ones that name somebody else and not you. Elsewhere only the ones
+ * with you as co-author or committer. A repo is yours when you made more than half of the commits by people, or when the config says so with mine.
+ * lost says how many commits by tools were left out, and why.
+ */
+async function readRepo(dir, year, emails, me, mine) {
+  const id = resolve(dir), name = basename(id).replace(/\.git$/, ''), isYou = (p) => emails.has(p.email.toLowerCase()) || (!!me && p.name.toLowerCase() === me.toLowerCase());
+  const log = await git(dir, 'log', ...ALL, '--no-merges', `--since=${year - 1}-12-30`, '--format=%H%x1f%aI%x1f%aN%x1f%aE%x1f%cN%x1f%cE%x1f%(trailers:key=Co-authored-by,unfold,separator=%x1e)%x1f%s');
+  const found = lines(log).filter(([, date]) => date.startsWith(`${year}-`)).flatMap(([, date, author, email, by, committer, trailers, subject]) => {
+    const commit = { repo: id, date, subject }, others = coAuthors((trailers || '').replaceAll('\x1e', '\n'));
+    if (emails.has(email.toLowerCase())) { const helper = others.map(toolOf).find(Boolean); return [{ ...commit, ...(helper && { with: helper }) }]; }
+    const tool = toolOf({ name: author, email }), last = { name: by, email: committer }, people = [...others, last].filter((p) => !toolOf(p) && !isApp(p));
+    // A co-author with an ordinary address can be you with another email. One from GitHub, or whoever committed it, is somebody.
+    return tool ? [{ ...commit, by: tool, sure: people.some(isYou), other: people.some((p) => p === last || loginIn(p.email)) }] : [];
+  });
+  const shallow = (await git(dir, 'rev-parse', '--is-shallow-repository')).trim() === 'true';
+  let people; const who = async () => (people ||= await peopleOf(dir, isYou)), sum = (o) => Object.values(o).reduce((n, x) => n + x, 0);
+  const yours = async () => mine || (!shallow && (await who()).you > sum(people.others));
+  const own = found.some((c) => c.by && !c.sure && !c.other) && await yours(), commits = found.filter((c) => !c.by || c.sure || (own && !c.other)).map(({ sure, other, ...c }) => c);
+  const left = own ? 0 : found.filter((c) => c.by && !c.sure && !c.other).length, top = left && Object.entries((await who()).others).sort((a, b) => b[1] - a[1])[0];
+  const lost = left ? { name, left, you: people.you, shallow, top: top?.[0] } : null;
+  if (!commits.length) return { lost };
+  const [language, roots] = await Promise.all([mainLanguage(dir).catch(() => null), git(dir, 'log', ...ALL, '--max-parents=0', '--format=%aI%x1f%aE%x1f%aN')]);
   const first = roots.split('\n').filter(Boolean).map((l) => l.split('\x1f')).sort((a, b) => Date.parse(a[0]) - Date.parse(b[0]))[0];
-  return { id, commits, info: { name: basename(id).replace(/\.git$/, ''), language, created: first && shallow.trim() !== 'true' && emails.has(first[1].toLowerCase()) ? first[0] : null } };
+  return { id, commits, lost, info: { name, language, created: first && !shallow && (emails.has(first[1].toLowerCase()) || (toolOf({ name: first[2], email: first[1] }) && await yours())) ? first[0] : null } };
 }
 
 /** Folds the ES modules into one inline script, since a page opened from disk may not import files. */
@@ -80,8 +107,16 @@ function page(w) {
     .replace('<script type="module" src="src/app.js"></script>', () => `<script type="module">\n${code}\nconst w = ${json};\nplay(document.getElementById('stage'), w, { home: SITE, local: true, badge: true, note: 'Counted from local git history, merges left out.' });\n</script>`);
 }
 
+/** Says which commits by AI tools are not in the year, and what to do when they should be. */
+function leftOut(lost) {
+  const some = (n) => `${n} ${n === 1 ? 'commit' : 'commits'} by AI tools`, strange = lost.filter((r) => !r.you);
+  for (const r of lost.filter((x) => x.you)) console.warn(`Left out ${some(r.left)} in ${r.name}. ${r.shallow ? 'It is a shallow clone, so nobody can tell whose repo it is. Run git fetch --unshallow there.'
+    : `Other people made at least as many commits there as you. If ${r.top} is you too, add --author ${r.top}`}`);
+  if (strange.length) console.warn(`Left out ${some(strange.reduce((n, r) => n + r.left, 0))} in ${strange.length === 1 ? strange[0].name : `${strange.length} repos (${strange.slice(0, 5).map((r) => r.name).join(', ')}${strange.length > 5 ? ' and more' : ''})`}, because you have no commits of your own there. Is it yours? Put "mine": true for it in the config, see the readme.`);
+}
+
 async function main() {
-  const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { year: { type: 'string' }, author: { type: 'string', multiple: true }, name: { type: 'string' }, config: { type: 'string' }, chats: { type: 'string' }, 'hide-names': { type: 'boolean' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+  const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { year: { type: 'string' }, author: { type: 'string', multiple: true }, name: { type: 'string' }, config: { type: 'string' }, chats: { type: 'string' }, 'hide-names': { type: 'boolean' }, 'skip-ai': { type: 'boolean' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   if (o.help) return console.log(HELP);
   const now = new Date(), year = Number(o.year || defaultYear(now));
   const fromGit = (key) => run('git', ['config', key]).then((r) => r.stdout.trim(), () => '');
@@ -90,6 +125,7 @@ async function main() {
   if (!(year >= 1970 && year <= now.getFullYear() && Number.isInteger(year))) throw new Error('--year has to be a year like 2025.');
   let config = {};
   if (o.config) { const text = readFileSync(o.config, 'utf8'); try { config = JSON.parse(text) || {}; } catch (e) { throw new Error(`${o.config} is not valid JSON: ${e.message}`); } }
+  const configFor = (name) => (Object.hasOwn(config.projects || {}, name) && config.projects[name]) || {};
   const sideQuests = (config.sideQuests || []).filter(Boolean).map((q) => (typeof q === 'string' ? { title: q, text: '' } : { title: String(q.title || ''), text: String(q.text || '') }));
   // Some shells hand over ~ as it is.
   const folders = (positionals.length ? positionals : ['.']).map((d) => resolve(d.replace(/^~(?=$|[\\/])/, () => homedir())));
@@ -98,12 +134,13 @@ async function main() {
   const dirs = await withoutWorktrees([...new Set(folders.flatMap((d) => findRepos(d)))]);
   if (!dirs.length) throw new Error('No git repos found there.');
   console.log(`Reading ${dirs.length} ${dirs.length === 1 ? 'repo' : 'repos'}...`);
-  const repos = [];
-  for (let i = 0; i < dirs.length; i += 6) repos.push(...(await Promise.all(dirs.slice(i, i + 6).map((d) => readRepo(d, year, emails).catch((e) => (console.warn(`Skipped ${d}: ${(e.stderr || e.message).trim().split('\n')[0]}`), null))))).filter(Boolean));
+  const read = [], me = await fromGit('user.name'), asMine = (d) => !!configFor(basename(d).replace(/\.git$/, '')).mine;
+  for (let i = 0; i < dirs.length; i += 6) read.push(...(await Promise.all(dirs.slice(i, i + 6).map((d) => readRepo(d, year, emails, me, asMine(d)).catch((e) => (console.warn(`Skipped ${d}: ${(e.stderr || e.message).trim().split('\n')[0]}`), null))))).filter(Boolean));
 
+  const repos = read.filter((r) => r.commits), lost = o['skip-ai'] ? [] : read.map((r) => r.lost).filter(Boolean);
   // The folders above a repo can name a client too, so they count as part of the name when names are hidden.
   const inRoot = (id) => folders.map((r) => [basename(r), relative(r, id)]).find(([, p]) => p && !p.startsWith('..'))?.join('/') || basename(id);
-  const ownFor = (r) => (Object.hasOwn(config.projects || {}, r.info.name) && config.projects[r.info.name]) || {};
+  const ownFor = (r) => configFor(r.info.name);
 
   // A second clone, or a rebased branch, holds the same work again. Same moment and same message is the same commit.
   const seen = new Set(), commits = [], info = {}, choices = {};
@@ -113,13 +150,14 @@ async function main() {
     choices[r.id] = { use: !own.hide, name: own.name && String(own.name) };
     for (const c of r.commits) { const key = `${c.date}\x1f${c.subject}`; if (!seen.has(key)) { seen.add(key); commits.push(c); } }
   }
-  const kept = applyChoices({ commits, repoInfo: info }, choices);
-  const w = buildStats(kept.commits, { year, name: String(o.name || config.name || await fromGit('user.name') || 'You'), repoInfo: kept.repoInfo, hideWords: kept.hideWords, sideQuests });
+  const kept = applyChoices((o['skip-ai'] ? withoutTools : (x) => x)({ commits, repoInfo: info }), choices);
+  const w = buildStats(kept.commits, { year, name: String(o.name || config.name || me || 'You'), repoInfo: kept.repoInfo, hideWords: kept.hideWords, sideQuests });
+  leftOut(lost);
   if (!w) throw new Error(`No commits in ${year} by ${[...emails].join(', ')}. Used another email? Add it with --author.`);
   if (o.chats) { const blob = await openAsBlob(o.chats); w.chats = chatStats(await readExport(new File([blob], basename(o.chats))), year); }
   const out = resolve(o.out || `rewind-${year}.html`);
   writeFileSync(out, page(w));
-  console.log(`${w.total} ${w.total === 1 ? 'commit' : 'commits'} in ${w.repos} ${w.repos === 1 ? 'repo' : 'repos'}. Open this in your browser:\n${out}`);
+  console.log(`${w.total} ${w.total === 1 ? 'commit' : 'commits'} in ${w.repos} ${w.repos === 1 ? 'repo' : 'repos'}${w.typed ? `, ${w.typed} of them by AI tools` : ''}. Open this in your browser:\n${out}`);
 }
 
 main().catch((e) => { console.error(e.message); process.exitCode = 1; });

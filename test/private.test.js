@@ -23,7 +23,7 @@ test('a sign-in from somewhere else is refused', async () => {
   await assert.rejects(finishSignIn(config, new URLSearchParams({ code: 'c', state: 'other' })), /not started/);
 });
 const repo = (n, o = {}) => ({ full_name: n, private: true, language: 'Go', fork: false, owner: { login: 'me' }, created_at: '2026-02-01T10:00:00Z', pushed_at: '2026-05-01T00:00:00Z', ...o });
-const commit = (sha, parents = 1) => ({ sha, parents: Array(parents).fill({}), commit: { author: { date: '2026-05-01T10:00:00Z' }, message: 'acme work\n\nmore' } });
+const commit = (sha, parents = 1) => ({ sha, author: { login: 'me' }, parents: Array(parents).fill({}), commit: { author: { date: '2026-05-01T10:00:00Z' }, message: 'acme work\n\nmore' } });
 test('reads picked repos, pages through commits, skips merges, empty and forbidden repos', async () => {
   globalThis.fetch = async (u) => { const x = new URL(u), p = x.pathname, page = +x.searchParams.get('page');
     if (p === '/user') return json({ login: 'me' });

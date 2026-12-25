@@ -38,3 +38,23 @@ export function covers(names) {
   }
   return out;
 }
+
+// What is behind the head, what is on it, and the colour.
+const HAIR = [['', '<path d="M22 42C18 12 82 12 78 42Q52 24 22 42Z"/>', '#7a3b1d'], ['<circle cx="50" cy="13" r="12"/>', '<path d="M22 42Q26 14 50 15T78 42Q50 26 22 42Z"/>', '#f59a1f'], ['', '<path d="M20 44L25 13L39 23L50 7L61 23L75 13L80 44Q50 27 20 44Z"/>', '#c2336b'], ['<path d="M14 88V46Q16 14 50 14T86 46V88Z"/>', '<path d="M20 48Q24 16 50 16T80 48Q64 40 58 28Q46 44 20 48Z"/>', '#5a3a8c']];
+/**
+ * A team photo of ten, 400 x 330: the AI tools as robots, the rest are people. share is how much of the work the robots did, from 0 to 1, and tools is
+ * [{ commits }], one of the colours per tool. There is always a robot, and always a person in the middle of the front row, because somebody runs this team.
+ */
+export function teamPhoto(share, tools, colors, person) {
+  const robots = Math.max(1, Math.min(9, Math.round(share * 10))), all = tools.reduce((n, t) => n + t.commits, 0);
+  // Who gets which seat: the back row fills up first, the middle of the front row last.
+  const seats = [[1, 0], [0, 0], [2, 0], [1, 1], [2, 1], [0, 1], [3, 1], [0, 2], [2, 2], [1, 2]].map(([x, y], i) => ({ x: x * 100 + (y === 1 ? 0 : 50), y: y * 88, i })).sort((a, b) => a.y - b.y || a.x - b.x);
+  // The smaller tools go first, so every one of them is in the picture as long as there are robots.
+  const kinds = []; let left = robots;
+  tools.slice(0, colors.length).map((t, k) => [t, k]).reverse().forEach(([t, k], i, list) => { const n = i === list.length - 1 ? left : Math.min(left - 1, Math.max(1, Math.round(robots * t.commits / all))); for (let j = 0; j < n; j++) kinds.unshift(k); left -= Math.max(0, n); });
+  return `<svg viewBox="0 0 400 330" aria-hidden="true">${seats.map(({ x, y, i }) => {
+    const robot = i < robots, c = robot ? colors[kinds[i] ?? 0] : person, line = `stroke="${C.ink}" stroke-width="5" stroke-linejoin="round"`;
+    return `<g transform="translate(${x} ${y + 12})"><g class="up" style="--d:${(0.3 + i * 0.09).toFixed(2)}s">${robot
+      ? `<path d="M50 24V8" ${line}/><circle cx="50" cy="6" r="7" fill="${c}" ${line}/><rect x="8" y="88" width="84" height="300" rx="14" fill="${c}" ${line}/><rect x="16" y="22" width="68" height="60" rx="14" fill="${c}" ${line}/><rect x="25" y="34" width="50" height="24" rx="9" fill="${C.ink}"/><circle cx="39" cy="46" r="5" fill="#fff"/><circle cx="61" cy="46" r="5" fill="#fff"/><path d="M38 70H62" ${line}/>`
+      : `<g fill="${HAIR[i % 4][2]}" ${line}>${HAIR[i % 4][0]}</g><path d="M6 390V124Q8 92 50 92T94 124V390Z" fill="#fff" ${line}/><path d="M36 92Q50 112 64 92" fill="${person}" ${line}/><circle cx="50" cy="54" r="31" fill="${person}" ${line}/><g fill="${HAIR[i % 4][2]}" ${line}>${HAIR[i % 4][1]}</g><circle cx="39" cy="56" r="4.5" fill="${C.ink}"/><circle cx="61" cy="56" r="4.5" fill="${C.ink}"/><path d="M39 69Q50 79 61 69" fill="none" stroke-linecap="round" ${line}/>`}</g></g>`; }).join('')}</svg>`;
+}

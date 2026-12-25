@@ -91,7 +91,7 @@ test('projects, languages and monthly totals add up', () => {
 
 test('the demo covers every kind of slide', () => {
   const w = demo(2026);
-  assert.ok(w.projects.length >= 5 && w.firsts.length && w.quiet.days >= 5 && w.word.count > 2 && w.languages.length > 2 && w.waiting.length && w.busiest.from);
+  assert.ok(w.projects.length >= 5 && w.firsts.length && w.quiet.days >= 5 && w.word.count > 2 && w.languages.length > 2 && w.ai && w.waiting.length && w.busiest.from);
 });
 
 test('names cannot inject markup, covers are stable', () => {
@@ -181,8 +181,8 @@ test('a few commits are not a habit', () => {
 test('the cards fit the year', () => {
   const names = (w) => lineUp(w).map((d) => d.name), one = buildStats([{ repo: 'me/a', date: '2026-05-05T12:00:00Z', subject: 'x' }], { year: 2026, name: 'R' });
   assert.deepEqual(names(one), ['Builder type', 'Project of the year', 'Commits']);
-  const w = demo(2026); assert.equal(names(w).length, 8); assert.equal(names(w)[0], 'Builder type');
-  assert.equal(names({ ...w, peakHour: 1 })[1], 'Busiest hour'); // people who work at night want to show that first
+  const w = demo(2026); assert.equal(names(w).length, 9); assert.equal(names(w)[0], 'Builder type');
+  assert.equal(names({ ...w, peakHour: 1, ai: null })[1], 'Busiest hour'); // people who work at night want to show that first
   assert.ok(!names({ ...w, hours: w.hours.map(() => 9) }).includes('Busiest hour')); // no busiest hour when they are all the same
   assert.equal(pace({ days: Array(365), total: 730 }), '12 hours'); assert.equal(pace({ days: Array(365), total: 8760 }), '60 minutes'); assert.equal(pace({ days: Array(365), total: 365 }), '24 hours');
 });
